@@ -28,9 +28,9 @@ the planned remainder of the course.
 | C | [08 · Defined types, methods, and interfaces](08-defined-types-methods-and-interfaces.md) | 057–063 |
 | C | [09 · Variadics and error contracts](09-variadics-and-error-contracts.md) | 064–070 |
 | C | [10 · Functions, defer, and file ownership](10-functions-defer-and-file-ownership.md) | 071–076 |
-| D | 11 · Packages, modules, and exports | 077–079 |
-| D | 12 · Testing, vet, and executable evidence | 080–082; 029 revisited |
-| D | 13 · Generics, library choice, and benchmarks | 083–088 |
+| D | [11 · Packages, modules, and exports](11-packages-modules-and-exports.md) | 077–079 |
+| D | [12 · Testing, vet, and executable evidence](12-testing-vet-and-executable-evidence.md) | 080–082; 029 revisited |
+| D | [13 · Generics, library choice, and benchmarks](13-generics-library-choice-and-benchmarks.md) | 083–088 |
 | E | 14 · Channels, goroutines, and joins | 089–095 |
 | E | 15 · Select, closure, and channel states | 096–099 |
 | E | 16 · Mutexes, races, and the detector | 100–102 |
