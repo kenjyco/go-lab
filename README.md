@@ -5,6 +5,11 @@ one thing at a time. The [ordered goals](goals/README.md) progress from
 expressions and named values to storage, interfaces, errors, concurrency,
 and evidence-based design investigations.
 
+For a connected explanation of the implemented Goals 001–106, follow the
+[learner course](course/README.md). This planned 17-chapter course connects predictions,
+source reading, controlled changes, and comprehension checks. The ordered
+goal catalog remains the detailed replay reference.
+
 Start with [Goal 001](goals/001-read-expression.md), then
 [Goal 002](goals/002-name-value.md). Each specification gives prerequisites,
 source paths, a replay command, a baseline prediction, one controlled

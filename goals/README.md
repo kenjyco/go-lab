@@ -12,10 +12,11 @@ A paired expected value changes only when the specified input probe
 changes; regression checks retain their original oracle. Use disposable
 copies for changed cases and recheck the unchanged baseline.
 
-The initial execution envelope is introduced gradually. Executable
-examples begin at Goal 029, the full testing API at Goal 080, and the single
-local module at Goal 078. Earlier explicit-file replay commands remain
-valid. Each lesson is self-contained; avoid a shared teaching framework.
+The initial execution envelope is introduced gradually. Go executable
+programs exist from Goal 001; executable `Example` tests begin at Goal 029;
+the full `testing.T` API begins at Goal 080. The single local module is
+introduced at Goal 078. Earlier explicit-file replay commands remain valid.
+Each lesson is self-contained; avoid a shared teaching framework.
 
 Goals 107–108 reserve conditional investigations. Choosing structures,
 components, and exact policies requires verified earlier results and a

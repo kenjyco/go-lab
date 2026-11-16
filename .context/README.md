@@ -3,6 +3,7 @@
 | To find | Read |
 | --- | --- |
 | The starting point and toolchain requirements | [Repository README](../README.md) |
+| Connected explanations of the implemented programs | [Learner course](../course/README.md) |
 | The complete curriculum and prerequisite order | [Ordered goals](../goals/README.md) |
 | Expressions and program entry | [Goal 001](../goals/001-read-expression.md) |
 | Declaration, initialization, and named values | [Goal 002](../goals/002-name-value.md) |
