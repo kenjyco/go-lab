@@ -25,9 +25,9 @@ the planned remainder of the course.
 | B | [05 · Strings, bytes, and runes](05-strings-bytes-and-runes.md) | 030–034 |
 | B | [06 · Arrays, slices, and backing storage](06-arrays-slices-and-backing-storage.md) | 035–045 |
 | B | [07 · Maps, structs, pointers, and parameters](07-maps-structs-pointers-and-parameters.md) | 046–056 |
-| C | 08 · Defined types, methods, and interfaces | 057–063 |
-| C | 09 · Variadics and error contracts | 064–070 |
-| C | 10 · Functions, defer, and file ownership | 071–076 |
+| C | [08 · Defined types, methods, and interfaces](08-defined-types-methods-and-interfaces.md) | 057–063 |
+| C | [09 · Variadics and error contracts](09-variadics-and-error-contracts.md) | 064–070 |
+| C | [10 · Functions, defer, and file ownership](10-functions-defer-and-file-ownership.md) | 071–076 |
 | D | 11 · Packages, modules, and exports | 077–079 |
 | D | 12 · Testing, vet, and executable evidence | 080–082; 029 revisited |
 | D | 13 · Generics, library choice, and benchmarks | 083–088 |
