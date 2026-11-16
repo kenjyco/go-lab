@@ -22,9 +22,9 @@ the planned remainder of the course.
 | A | [02 · Types, constants, and conversions](02-types-constants-conversions.md) | 006–011 |
 | A | [03 · Bindings, scope, and syntax](03-bindings-scope-and-syntax.md) | 012–018 |
 | A | [04 · Functions, control flow, and Example tests](04-functions-control-and-example-tests.md) | 019–029 |
-| B | 05 · Strings, bytes, and runes | 030–034 |
-| B | 06 · Arrays, slices, and backing storage | 035–045 |
-| B | 07 · Maps, structs, pointers, and parameters | 046–056 |
+| B | [05 · Strings, bytes, and runes](05-strings-bytes-and-runes.md) | 030–034 |
+| B | [06 · Arrays, slices, and backing storage](06-arrays-slices-and-backing-storage.md) | 035–045 |
+| B | [07 · Maps, structs, pointers, and parameters](07-maps-structs-pointers-and-parameters.md) | 046–056 |
 | C | 08 · Defined types, methods, and interfaces | 057–063 |
 | C | 09 · Variadics and error contracts | 064–070 |
 | C | 10 · Functions, defer, and file ownership | 071–076 |
