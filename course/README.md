@@ -13,9 +13,6 @@ make a prediction before running, then answer the comprehension checks.
 
 ## Chapters
 
-Linked chapters are available in this increment. Unlinked entries describe
-the planned remainder of the course.
-
 | Phase | Chapter | Goals |
 | --- | --- | --- |
 | A | [01 · Reading Go expressions](01-reading-go-expressions.md) | 001–005 |
@@ -31,10 +28,10 @@ the planned remainder of the course.
 | D | [11 · Packages, modules, and exports](11-packages-modules-and-exports.md) | 077–079 |
 | D | [12 · Testing, vet, and executable evidence](12-testing-vet-and-executable-evidence.md) | 080–082; 029 revisited |
 | D | [13 · Generics, library choice, and benchmarks](13-generics-library-choice-and-benchmarks.md) | 083–088 |
-| E | 14 · Channels, goroutines, and joins | 089–095 |
-| E | 15 · Select, closure, and channel states | 096–099 |
-| E | 16 · Mutexes, races, and the detector | 100–102 |
-| E | 17 · Cancellation, cleanup, and ready sets | 103–106 |
+| E | [14 · Channels, goroutines, and joins](14-channels-goroutines-and-joins.md) | 089–095 |
+| E | [15 · Select, closure, and channel states](15-select-closure-and-channel-states.md) | 096–099 |
+| E | [16 · Mutexes, races, and the detector](16-mutexes-races-and-the-detector.md) | 100–102 |
+| E | [17 · Cancellation, cleanup, and ready sets](17-cancellation-cleanup-and-ready-sets.md) | 103–106 |
 
 ## Run and interpret
 

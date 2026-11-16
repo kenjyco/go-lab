@@ -6,7 +6,7 @@ expressions and named values to storage, interfaces, errors, concurrency,
 and evidence-based design investigations.
 
 For a connected explanation of the implemented Goals 001–106, follow the
-[learner course](course/README.md). This planned 17-chapter course connects predictions,
+[learner course](course/README.md). Its 17 chapters connect predictions,
 source reading, controlled changes, and comprehension checks. The ordered
 goal catalog remains the detailed replay reference.
 
