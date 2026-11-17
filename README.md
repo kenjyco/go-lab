@@ -10,6 +10,8 @@ For a connected explanation of the implemented Goals 001–106, follow the
 source reading, controlled changes, and comprehension checks. The ordered
 goal catalog remains the detailed replay reference.
 
+For host setup and verified run commands, see the [operators guide](OPERATORS-GUIDE.md).
+
 Start with [Goal 001](goals/001-read-expression.md), then
 [Goal 002](goals/002-name-value.md). Each specification gives prerequisites,
 source paths, a replay command, a baseline prediction, one controlled
