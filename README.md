@@ -10,6 +10,10 @@ For a connected explanation of the implemented Goals 001–106, follow the
 source reading, controlled changes, and comprehension checks. The ordered
 goal catalog remains the detailed replay reference.
 
+For proposed follow-on experiments, see the
+[advanced-core draft specifications](extensions/advanced-core/README.md).
+These specifications are not implemented.
+
 For host setup and verified run commands, see the [operators guide](OPERATORS-GUIDE.md).
 
 Start with [Goal 001](goals/001-read-expression.md), then
