@@ -1,6 +1,6 @@
 # Chapter 13 — Generics, library choice, and benchmarks
 
-[Course index](README.md) · Previous: [Testing, vet, and executable evidence](12-testing-vet-and-executable-evidence.md)
+[Course index](README.md) · Previous: [Testing, vet, and executable evidence](12-testing-vet-and-executable-evidence.md) · Next: [Channels, goroutines, and joins](14-channels-goroutines-and-joins.md)
 
 ## Prerequisites: establish behavior before generalizing
 

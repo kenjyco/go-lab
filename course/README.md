@@ -75,6 +75,39 @@ The chapters distinguish language rules, library contracts, tool checks,
 test assertions, and measurements. A single passing run cannot replace
 those distinctions.
 
+## Create a disposable practice checkout
+
+With Git installed, open a POSIX shell (such as sh, bash, or zsh) at the
+root of your existing local repository—the directory containing `go.mod`.
+Run these commands in the same terminal, stopping if any command fails:
+
+```sh
+original=$(pwd -P)
+practice_dir=$(mktemp -d "${TMPDIR:-/tmp}/go-lab-practice.XXXXXX") &&
+  git clone --no-hardlinks "$original" "$practice_dir/go-lab" &&
+  cd "$practice_dir/go-lab" &&
+  pwd
+```
+
+This copies the local repository's committed history and checks out its
+current branch; uncommitted edits and untracked files are not copied.
+No remote server is needed. `--no-hardlinks` keeps the copy's Git files
+independent. Confirm that `pwd` shows the new practice directory, then run
+chapter commands and make experimental edits there. Those edits do not
+change the original checkout. Keep this terminal open so the variables
+remain available, and do not push from the practice copy.
+
+When finished, save any notes you want to keep, then return to the original:
+
+```sh
+cd "$original"
+printf 'Practice folder to discard: %s\n' "$practice_dir"
+```
+
+In your file manager, delete only the temporary folder printed above,
+including its `go-lab` copy. Check the full path before deleting; keep the
+original repository. Repeat the setup for a fresh experiment.
+
 ## When not to build an abstraction
 
 Goals 001–106 are implemented. [Goal 107](../goals/107-structure-evaluation.md)
