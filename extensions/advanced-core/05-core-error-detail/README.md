@@ -1,7 +1,7 @@
 # core-error-detail · Extract structured error detail through wrapping
 
-**Draft specification — not implemented.** Stage B defines a future experiment;
-all commands and observations below are planned, not execution evidence.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 (`go 1.27.0`). No additional module or dependency is needed.
 
@@ -9,13 +9,12 @@ Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 
 [068 · parse library error](../../../goals/068-parse-library-error.md); [070 · wrapped error](../../../goals/070-wrapped-error.md); [078 · local module](../../../goals/078-local-module.md); [080 · test assertion](../../../goals/080-test-assertion.md); [081 · table cases](../../../goals/081-table-cases.md); [084 · generic search](../../../goals/084-generic-search.md); [core-assert](../03-core-assert/README.md).
 
-## Reserved source boundary
+## Source files
 
 Only `extensions/advanced-core/05-core-error-detail/contract.go` and
-`extensions/advanced-core/05-core-error-detail/contract_test.go` are reserved for later
-implementation. Both will use package `corecontract`; the latter owns
+`extensions/advanced-core/05-core-error-detail/contract_test.go` implement this
+experiment. Both use package `corecontract`; the latter owns
 `TestWrappedErrorDetail`. Select this directory as a package, not individual files.
-These source files do not exist yet; this document is the entire milestone now.
 
 ## Question and scope
 
@@ -37,7 +36,7 @@ contracts. The returned fields and wrapping relationship are library
 contracts; the private wrapper's concrete type and full message are not
 acceptance targets.
 
-## Planned baseline and assertions
+## Baseline and assertions
 
 Call `strconv.Atoi("two")` and require a non-nil error. Its dynamic value
 is `*strconv.NumError`. Check that directly with comma-ok on the original
@@ -61,7 +60,7 @@ For reading older Go code, the equivalent pointer-target spelling is
 The target passed to [errors.As](https://pkg.go.dev/errors@go1.27.3#As) is a
 non-nil pointer to the variable that receives the match, hence
 `**strconv.NumError` here. This is explanatory syntax, not a second experiment;
-the future named test uses `AsType`.
+the named test uses `AsType`.
 
 ## One controlled variation
 
@@ -86,9 +85,9 @@ reflection, or message matching. This gate establishes one typed extraction
 through one standard wrapper; it does not infer control flow from an error
 or justify replacing the standard library with a framework.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, use this exact POSIX-shell command from the repository
+Use this exact POSIX-shell command from the repository
 root (the directory containing `go.mod`):
 
 ```sh
@@ -101,7 +100,7 @@ The installed compiler must meet the module minimum; do not lower it or
 rely on an automatic toolchain download. The timeout bounds test execution,
 not compilation, and is not an expected timing result.
 
-A fresh-checkout reviewer must read both future files and see the named
+A fresh-checkout reviewer must read both source files and see the named
 `RUN` and `PASS` markers for the baseline, exit 0, and the exact assertions
 specified above. An unmatched selector is not success. Run baseline → one
 variation in a disposable repository copy containing the implemented files →
