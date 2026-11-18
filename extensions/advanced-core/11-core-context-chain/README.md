@@ -1,7 +1,7 @@
 # core-context-chain · Propagate cancellation and its stable reason
 
-**Draft specification — not implemented.** Stage B defines a future experiment;
-all commands and observations below are planned, not execution evidence.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 (`go 1.27.0`). No additional module or dependency is needed.
 
@@ -9,13 +9,12 @@ Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 
 [067 · error values](../../../goals/067-error-values.md); [070 · wrapped error](../../../goals/070-wrapped-error.md); [073 · deferred arguments](../../../goals/073-deferred-arguments.md); [074 · defer return order](../../../goals/074-defer-return-order.md); [078 · local module](../../../goals/078-local-module.md); [080 · test assertion](../../../goals/080-test-assertion.md); [081 · table cases](../../../goals/081-table-cases.md); [098 · closed receive](../../../goals/098-closed-receive.md); [103 · cancellation signal](../../../goals/103-cancellation-signal.md).
 
-## Reserved source boundary
+## Source files
 
 Only `extensions/advanced-core/11-core-context-chain/contract.go` and
-`extensions/advanced-core/11-core-context-chain/contract_test.go` are reserved for later
-implementation. Both will use package `corecontract`; the latter owns
+`extensions/advanced-core/11-core-context-chain/contract_test.go` implement this
+experiment. Both use package `corecontract`; the latter owns
 `TestContextChain`. Select this directory as a package, not individual files.
-These source files do not exist yet; this document is the entire milestone now.
 
 ## Question and scope
 
@@ -37,9 +36,9 @@ bound; after `Done` closes, `Err` reports the cancellation reason and stays
 stable. Do not infer timer allocation, scheduling latency, or synchronous
 closure of all descendants from these API contracts.
 
-## Planned baseline and causal trace
+## Baseline and causal trace
 
-Reserve two finite parent factories with the same signature,
+Use two finite parent factories with the same signature,
 `func() (context.Context, context.CancelFunc)`. `canceledParent` calls
 `context.WithCancel(context.Background())`, calls its cancel function, then
 returns both values. `expiredParent` returns
@@ -92,9 +91,9 @@ Downward propagation does not imply canceling a child cancels its parent;
 that is an API boundary explained here, not a second experiment with a live
 parent. Acceptance proves this two-context reason/deadline chain only.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, use this exact POSIX-shell command from the repository
+Use this exact POSIX-shell command from the repository
 root (the directory containing `go.mod`):
 
 ```sh
@@ -107,7 +106,7 @@ The installed compiler must meet the module minimum; do not lower it or
 rely on an automatic toolchain download. The timeout bounds test execution,
 not compilation, and is not an expected timing result.
 
-A fresh-checkout reviewer must read both future files and see the named
+A fresh-checkout reviewer must read both source files and see the named
 `RUN` and `PASS` markers for the baseline, exit 0, and the exact assertions
 specified above. An unmatched selector is not success. Run baseline → one
 variation in a disposable repository copy containing the implemented files →
