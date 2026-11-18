@@ -25,7 +25,7 @@ the stable milestone IDs and prerequisite map below remain authoritative.
 | 03 | [core-assert](03-core-assert/README.md) | How do single-result and comma-ok assertions react to a different dynamic type? | Implemented — verified |
 | 04 | [core-type-switch](04-core-type-switch/README.md) | Which case matches a nil interface versus a typed nil pointer? | Implemented — verified |
 | 05 | [core-error-detail](05-core-error-detail/README.md) | Can structured parse-error detail survive contextual wrapping? | Implemented — verified |
-| 06 | [core-read](06-core-read/README.md) | How can useful bytes survive short reads and EOF together? | Draft — not implemented |
+| 06 | [core-read](06-core-read/README.md) | How can useful bytes survive short reads and EOF together? | Implemented — verified |
 | 07 | [core-copy](07-core-copy/README.md) | What count, destination, and error result from a partial write? | Draft — not implemented |
 | 08 | [core-loop-binding](08-core-loop-binding/README.md) | Which loop binding does each delayed closure read? | Draft — not implemented |
 | 09 | [core-promotion](09-core-promotion/README.md) | How does embedding affect the outer method set and interface satisfaction? | Draft — not implemented |

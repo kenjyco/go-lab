@@ -1,7 +1,7 @@
 # core-read · Keep useful bytes before handling EOF
 
-**Draft specification — not implemented.** Stage B defines a future experiment;
-all commands and observations below are planned, not execution evidence.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 (`go 1.27.0`). No additional module or dependency is needed.
 
@@ -9,13 +9,12 @@ Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 
 [030 · string bytes](../../../goals/030-string-bytes.md); [038 · slice extent](../../../goals/038-slice-extent.md); [039 · slice descriptor copy](../../../goals/039-slice-descriptor-copy.md); [045 · copy slice elements](../../../goals/045-copy-slice-elements.md); [060 · interface method set](../../../goals/060-interface-method-set.md); [067 · error values](../../../goals/067-error-values.md); [068 · parse library error](../../../goals/068-parse-library-error.md); [069 · printing results](../../../goals/069-printing-results.md); [078 · local module](../../../goals/078-local-module.md); [080 · test assertion](../../../goals/080-test-assertion.md); [081 · table cases](../../../goals/081-table-cases.md).
 
-## Reserved source boundary
+## Source files
 
 Only `extensions/advanced-core/06-core-read/contract.go` and
-`extensions/advanced-core/06-core-read/contract_test.go` are reserved for later
-implementation. Both will use package `corecontract`; the latter owns
+`extensions/advanced-core/06-core-read/contract_test.go` implement this
+experiment. Both use package `corecontract`; the latter owns
 `TestReaderContract`. Select this directory as a package, not individual files.
-These source files do not exist yet; this document is the entire milestone now.
 
 ## Question and scope
 
@@ -34,9 +33,9 @@ bytes; a read may use the rest of the buffer as scratch space. EOF may arrive
 with the last bytes or on the next read. These are public API rules, not
 file or network scheduling observations. `0, nil` does not mean EOF.
 
-## Planned baseline and causal trace
+## Baseline and causal trace
 
-Reserve a test-only scripted reader in `contract_test.go`. Its immutable
+Use a test-only scripted reader in `contract_test.go`. Its immutable
 payload is `"abc"`, its chunk size is at most two bytes, and its selected
 `eofWithLast` setting is initially false. Maintain a local offset.
 If exhausted at call entry, return `0, io.EOF`. Otherwise, on nonempty
@@ -96,9 +95,9 @@ stream, or `io.ReadFull` when a fixed byte count is required. This tiny
 script teaches a contract; it is not a reusable I/O framework or an
 unbounded-input collection recommendation.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, use this exact POSIX-shell command from the repository
+Use this exact POSIX-shell command from the repository
 root (the directory containing `go.mod`):
 
 ```sh
@@ -111,7 +110,7 @@ The installed compiler must meet the module minimum; do not lower it or
 rely on an automatic toolchain download. The timeout bounds test execution,
 not compilation, and is not an expected timing result.
 
-A fresh-checkout reviewer must read both future files and see the named
+A fresh-checkout reviewer must read both source files and see the named
 `RUN` and `PASS` markers for the baseline, exit 0, and the exact assertions
 specified above. An unmatched selector is not success. Run baseline → one
 variation in a disposable repository copy containing the implemented files →
