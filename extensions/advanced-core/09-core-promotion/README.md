@@ -1,7 +1,7 @@
 # core-promotion · Include promoted methods in the outer method set
 
-**Draft specification — not implemented.** Stage B defines a future experiment;
-all commands and observations below are planned, not execution evidence.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 (`go 1.27.0`). No additional module or dependency is needed.
 
@@ -9,13 +9,12 @@ Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 
 [050 · struct field copy](../../../goals/050-struct-field-copy.md); [052 · pointer copy](../../../goals/052-pointer-copy.md); [053 · nil pointer](../../../goals/053-nil-pointer.md); [058 · value receiver](../../../goals/058-value-receiver.md); [059 · pointer receiver](../../../goals/059-pointer-receiver.md); [060 · interface method set](../../../goals/060-interface-method-set.md); [061 · addressable method call](../../../goals/061-addressable-method-call.md); [078 · local module](../../../goals/078-local-module.md); [080 · test assertion](../../../goals/080-test-assertion.md); [081 · table cases](../../../goals/081-table-cases.md).
 
-## Reserved source boundary
+## Source files
 
 Only `extensions/advanced-core/09-core-promotion/contract.go` and
-`extensions/advanced-core/09-core-promotion/contract_test.go` are reserved for later
-implementation. Both will use package `corecontract`; the latter owns
+`extensions/advanced-core/09-core-promotion/contract_test.go` implement this
+experiment. Both use package `corecontract`; the latter owns
 `TestPromotedMethods`. Select this directory as a package, not individual files.
-These source files do not exist yet; this document is the entire milestone now.
 
 ## Question and scope
 
@@ -36,9 +35,9 @@ illegal. [Method sets](https://go.dev/ref/spec#Method_sets) and
 implicit address-taking. These are language/compiler boundaries, not
 runtime reflection or implementation heuristics.
 
-## Planned baseline and assertions
+## Baseline and assertions
 
-In `contract.go` reserve these small type declarations: `Counter` has field
+In `contract.go` use these small type declarations: `Counter` has field
 `N int`; `(c Counter) Value() int` returns `c.N`; `(c *Counter) Inc()`
 increments it. `ValueOuter` embeds `Counter`; `PointerOuter` embeds
 `*Counter`. Neither outer declares methods of its own. The test initializes
@@ -92,9 +91,9 @@ clocks, or performance claims. The selector-depth rule is explanatory;
 no second ambiguity experiment is authorized. Acceptance establishes the
 outer method-set boundary and the stated 2-to-3 mutations only.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, use this exact POSIX-shell command from the repository
+Use this exact POSIX-shell command from the repository
 root (the directory containing `go.mod`):
 
 ```sh
@@ -107,7 +106,7 @@ The installed compiler must meet the module minimum; do not lower it or
 rely on an automatic toolchain download. The timeout bounds test execution,
 not compilation, and is not an expected timing result.
 
-A fresh-checkout reviewer must read both future files and see the named
+A fresh-checkout reviewer must read both source files and see the named
 `RUN` and `PASS` markers for the baseline, exit 0, and the exact assertions
 specified above. An unmatched selector is not success. Run baseline → one
 variation in a disposable repository copy containing the implemented files →
