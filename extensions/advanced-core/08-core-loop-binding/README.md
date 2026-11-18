@@ -1,7 +1,7 @@
 # core-loop-binding · Capture iteration bindings rather than snapshots
 
-**Draft specification — not implemented.** Stage B defines a future experiment;
-all commands and observations below are planned, not execution evidence.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 (`go 1.27.0`). No additional module or dependency is needed.
 
@@ -9,13 +9,12 @@ Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 
 [016 · shadowed bindings](../../../goals/016-shadowed-bindings.md); [027 · three clause loop](../../../goals/027-three-clause-loop.md); [037 · range element copy](../../../goals/037-range-element-copy.md); [042 · append with capacity](../../../goals/042-append-with-capacity.md); [071 · function value](../../../goals/071-function-value.md); [072 · captured variable](../../../goals/072-captured-variable.md); [078 · local module](../../../goals/078-local-module.md); [080 · test assertion](../../../goals/080-test-assertion.md); [081 · table cases](../../../goals/081-table-cases.md).
 
-## Reserved source boundary
+## Source files
 
 Only `extensions/advanced-core/08-core-loop-binding/contract.go` and
-`extensions/advanced-core/08-core-loop-binding/contract_test.go` are reserved for later
-implementation. Both will use package `corecontract`; the latter owns
+`extensions/advanced-core/08-core-loop-binding/contract_test.go` implement this
+experiment. Both use package `corecontract`; the latter owns
 `TestLoopBindings`. Select this directory as a package, not individual files.
-These source files do not exist yet; this document is the entire milestone now.
 
 ## Question and scope
 
@@ -35,10 +34,9 @@ describes the Go 1.22 change. This module's `go 1.27.0` selects modern
 semantics; do not lower the language version, use historical defaults, or
 change experiment settings. No scheduling rule is involved.
 
-## Planned baseline and exact lexical shape
+## Baseline and exact lexical shape
 
-The future function uses this proposed body; it is a specification excerpt,
-not an existing executable file:
+The function uses this body:
 
 ```go
 values := []int{2, 5}
@@ -80,9 +78,9 @@ gate concerns range declarations versus assignment, not every three-clause
 loop transformation, concurrency safety, allocation behavior, or old Go
 semantics. A closure still reads its variable when called in both versions.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, use this exact POSIX-shell command from the repository
+Use this exact POSIX-shell command from the repository
 root (the directory containing `go.mod`):
 
 ```sh
@@ -95,7 +93,7 @@ The installed compiler must meet the module minimum; do not lower it or
 rely on an automatic toolchain download. The timeout bounds test execution,
 not compilation, and is not an expected timing result.
 
-A fresh-checkout reviewer must read both future files and see the named
+A fresh-checkout reviewer must read both source files and see the named
 `RUN` and `PASS` markers for the baseline, exit 0, and the exact assertions
 specified above. An unmatched selector is not success. Run baseline → one
 variation in a disposable repository copy containing the implemented files →
