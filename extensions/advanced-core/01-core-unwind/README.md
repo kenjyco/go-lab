@@ -1,7 +1,7 @@
 # core-unwind · Follow cleanup through a recovered panic
 
-**Draft specification — not implemented.** Stage B defines a future experiment;
-all commands and observations below are planned, not execution evidence.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 (`go 1.27.0`). No additional module or dependency is needed.
 
@@ -13,13 +13,12 @@ Also read [Chapter 09](../../../course/09-variadics-and-error-contracts.md)
 and [Chapter 10](../../../course/10-functions-defer-and-file-ownership.md)
 for the distinction between ordinary errors, returns, and deferred cleanup.
 
-## Reserved source boundary
+## Source files
 
 Only `extensions/advanced-core/01-core-unwind/contract.go` and
-`extensions/advanced-core/01-core-unwind/contract_test.go` are reserved for later
-implementation. Both will use package `corecontract`; the latter owns
+`extensions/advanced-core/01-core-unwind/contract_test.go` implement this
+experiment. Both use package `corecontract`; the latter owns
 `TestUnwindTrace`. Select this directory as a package, not individual files.
-These source files do not exist yet; this document is the entire milestone now.
 
 ## Question and scope
 
@@ -40,7 +39,7 @@ remaining defers and returns to its caller; the interrupted call site is
 not resumed. These are language
 rules, not promises about runtime stack text or implementation machinery.
 
-## Planned baseline and causal trace
+## Baseline and causal trace
 
 Use caller-owned `[]string` event storage and an `any` recovery-result slot,
 passed by pointer so deferred updates survive the protected function's return.
@@ -106,9 +105,9 @@ global mutation, panic-to-error framework, or reusable recovery wrapper.
 The gate establishes this finite control-flow boundary, not a recommendation
 to recover arbitrary program faults or a guarantee about every form of exit.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, use this exact POSIX-shell command from the repository
+Use this exact POSIX-shell command from the repository
 root (the directory containing `go.mod`):
 
 ```sh
@@ -121,7 +120,7 @@ The installed compiler must meet the module minimum; do not lower it or
 rely on an automatic toolchain download. The timeout bounds test execution,
 not compilation, and is not an expected timing result.
 
-A fresh-checkout reviewer must read both future files and see the named
+A fresh-checkout reviewer must read both source files and see the named
 `RUN` and `PASS` markers for the baseline, exit 0, and the exact assertions
 specified above. An unmatched selector is not success. Run baseline → one
 variation in a disposable repository copy containing the implemented files →
