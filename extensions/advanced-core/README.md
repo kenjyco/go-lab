@@ -29,7 +29,7 @@ the stable milestone IDs and prerequisite map below remain authoritative.
 | 07 | [core-copy](07-core-copy/README.md) | What count, destination, and error result from a partial write? | Implemented — verified |
 | 08 | [core-loop-binding](08-core-loop-binding/README.md) | Which loop binding does each delayed closure read? | Implemented — verified |
 | 09 | [core-promotion](09-core-promotion/README.md) | How does embedding affect the outer method set and interface satisfaction? | Implemented — verified |
-| 10 | [core-initialization](10-core-initialization/README.md) | How do dependencies and imports order work before main? | Draft — not implemented |
+| 10 | [core-initialization](10-core-initialization/README.md) | How do dependencies and imports order work before main? | Implemented — verified |
 | 11 | [core-context-chain](11-core-context-chain/README.md) | What cancellation reason and deadline does a child inherit? | Draft — not implemented |
 
 ## Prerequisite map

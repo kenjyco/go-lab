@@ -1,7 +1,7 @@
 # core-initialization · Observe initialization before main
 
-**Draft specification — not implemented.** This Stage B document specifies
-planned source and observations; no initialization experiment has run.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing sole root module
 `example.com/go-lab`, with `go 1.27.0` in `go.mod`.
 
@@ -36,16 +36,16 @@ initializes imported packages before their importer and invokes `main`
 after initialization. These are language rules. This experiment avoids
 cross-file declaration order and makes no linker scheduling claim.
 
-## Reserved source boundary and exact shape
+## Source files and exact shape
 
-Reserve only these future files:
+This experiment uses two files:
 
 - `extensions/advanced-core/10-core-initialization/main.go`, package `main`.
 - `extensions/advanced-core/10-core-initialization/seed/seed.go`, package `seed`.
 
-Neither source file nor the future `seed` directory exists in Stage B.
+Stage B reserved both source paths.
 No test file, fixture, second module, or initialization helper package is
-needed. The import in `main.go` will be
+needed. The import in `main.go` is
 `example.com/go-lab/extensions/advanced-core/10-core-initialization/seed`.
 
 In `seed.go`, declare these variables in this exact order in the same file:
@@ -66,7 +66,7 @@ references. One `init` prints `main.init`; `main` prints `main` and returns.
 These are two local functions in separate packages, not a shared framework.
 All program-produced output is from these explicit print calls.
 
-## Planned baseline and causal trace
+## Baseline and causal trace
 
 `A` occurs first but references uninitialized `B`. Initialize `B` first,
 printing `seed.B` and storing 2; then initialize `A`, printing `seed.A` and
@@ -87,8 +87,7 @@ main
 
 Expected command exit is 0. Both seed variables and `M` have value 2 by
 construction; the observed lesson is initialization order, not a changed
-numeric result. Output is an application trace predicted from language
-semantics, not an observation already collected.
+numeric result. Stage B predicted this trace from the initialization rules.
 
 ## One controlled variation
 
@@ -112,9 +111,9 @@ to `B`, changing only the argument would not remove the dependency, so
 reviewing its full body is part of acceptance. Do not move declarations
 or infer ordering from filename sorting.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, run from the repository root in a POSIX shell:
+Run from the repository root in a POSIX shell:
 
 ```sh
 GOTOOLCHAIN=local go run ./extensions/advanced-core/10-core-initialization
@@ -132,8 +131,7 @@ A fresh-checkout reviewer must inspect the exact two-file membership,
 all declaration dependencies, and all six lines in each fresh-process
 result. Confirm the baseline again in a new process. The installed compiler
 must meet the module minimum. On other shells set `GOTOOLCHAIN` to `local`
-using native syntax and use the same Go arguments. No replay is claimed
-for these absent sources in Stage B.
+using native syntax and use the same Go arguments. Stage B recorded predictions before the source files existed.
 
 ## Safety and non-goals
 
