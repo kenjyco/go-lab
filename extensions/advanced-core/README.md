@@ -26,7 +26,7 @@ the stable milestone IDs and prerequisite map below remain authoritative.
 | 04 | [core-type-switch](04-core-type-switch/README.md) | Which case matches a nil interface versus a typed nil pointer? | Implemented — verified |
 | 05 | [core-error-detail](05-core-error-detail/README.md) | Can structured parse-error detail survive contextual wrapping? | Implemented — verified |
 | 06 | [core-read](06-core-read/README.md) | How can useful bytes survive short reads and EOF together? | Implemented — verified |
-| 07 | [core-copy](07-core-copy/README.md) | What count, destination, and error result from a partial write? | Draft — not implemented |
+| 07 | [core-copy](07-core-copy/README.md) | What count, destination, and error result from a partial write? | Implemented — verified |
 | 08 | [core-loop-binding](08-core-loop-binding/README.md) | Which loop binding does each delayed closure read? | Draft — not implemented |
 | 09 | [core-promotion](09-core-promotion/README.md) | How does embedding affect the outer method set and interface satisfaction? | Draft — not implemented |
 | 10 | [core-initialization](10-core-initialization/README.md) | How do dependencies and imports order work before main? | Draft — not implemented |

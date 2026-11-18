@@ -1,7 +1,7 @@
 # core-copy · Observe copied count, destination, and error
 
-**Draft specification — not implemented.** Stage B defines a future experiment;
-all commands and observations below are planned, not execution evidence.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 (`go 1.27.0`). No additional module or dependency is needed.
 
@@ -9,13 +9,12 @@ Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 
 [060 · interface method set](../../../goals/060-interface-method-set.md); [067 · error values](../../../goals/067-error-values.md); [070 · wrapped error](../../../goals/070-wrapped-error.md); [078 · local module](../../../goals/078-local-module.md); [080 · test assertion](../../../goals/080-test-assertion.md); [081 · table cases](../../../goals/081-table-cases.md); [core-read](../06-core-read/README.md).
 
-## Reserved source boundary
+## Source files
 
 Only `extensions/advanced-core/07-core-copy/contract.go` and
-`extensions/advanced-core/07-core-copy/contract_test.go` are reserved for later
-implementation. Both will use package `corecontract`; the latter owns
+`extensions/advanced-core/07-core-copy/contract_test.go` implement this
+experiment. Both use package `corecontract`; the latter owns
 `TestCopyContract`. Select this directory as a package, not individual files.
-These source files do not exist yet; this document is the entire milestone now.
 
 ## Question and scope
 
@@ -35,7 +34,7 @@ It may delegate via `WriterTo` or `ReaderFrom` according to its documented
 selection rules. No exact write count, chunk size, allocation count, or
 choice of ordinary copy loop is an acceptance condition.
 
-## Planned baseline and causal trace
+## Baseline and causal trace
 
 In `contract.go`, a small function takes `io.Writer` and `io.Reader` and
 returns the result of `io.Copy(dst, src)`. Use a fresh
@@ -83,9 +82,9 @@ buffering framework, fast-path instrumentation, or throughput claim.
 A fresh reviewer must judge exactly count/destination/error and the Writer
 contract, even if an implementation uses a different permitted fast path.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, use this exact POSIX-shell command from the repository
+Use this exact POSIX-shell command from the repository
 root (the directory containing `go.mod`):
 
 ```sh
@@ -98,7 +97,7 @@ The installed compiler must meet the module minimum; do not lower it or
 rely on an automatic toolchain download. The timeout bounds test execution,
 not compilation, and is not an expected timing result.
 
-A fresh-checkout reviewer must read both future files and see the named
+A fresh-checkout reviewer must read both source files and see the named
 `RUN` and `PASS` markers for the baseline, exit 0, and the exact assertions
 specified above. An unmatched selector is not success. Run baseline → one
 variation in a disposable repository copy containing the implemented files →
