@@ -22,7 +22,7 @@ the stable milestone IDs and prerequisite map below remain authoritative.
 | --- | --- | --- | --- |
 | 01 | [core-unwind](01-core-unwind/README.md) | Which cleanup runs during panic, and where can execution continue? | Implemented — verified |
 | 02 | [core-recover-boundary](02-core-recover-boundary/README.md) | Why does direct deferred recovery work where an indirect helper cannot? | Implemented — verified |
-| 03 | [core-assert](03-core-assert/README.md) | How do single-result and comma-ok assertions react to a different dynamic type? | Draft — not implemented |
+| 03 | [core-assert](03-core-assert/README.md) | How do single-result and comma-ok assertions react to a different dynamic type? | Implemented — verified |
 | 04 | [core-type-switch](04-core-type-switch/README.md) | Which case matches a nil interface versus a typed nil pointer? | Draft — not implemented |
 | 05 | [core-error-detail](05-core-error-detail/README.md) | Can structured parse-error detail survive contextual wrapping? | Draft — not implemented |
 | 06 | [core-read](06-core-read/README.md) | How can useful bytes survive short reads and EOF together? | Draft — not implemented |
