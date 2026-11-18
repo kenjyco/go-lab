@@ -1,7 +1,7 @@
 # core-recover-boundary · Keep recovery in its deferred call and goroutine
 
-**Draft specification — not implemented.** Stage B defines a future experiment;
-all commands and observations below are planned, not execution evidence.
+**Implemented — verified.** The baseline, controlled variation, and unchanged
+baseline recheck were verified with Go 1.27.3.
 Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 (`go 1.27.0`). No additional module or dependency is needed.
 
@@ -9,13 +9,12 @@ Requires Go 1.27 or newer and the existing root module `example.com/go-lab`
 
 [078 · local module](../../../goals/078-local-module.md); [080 · test assertion](../../../goals/080-test-assertion.md); [081 · table cases](../../../goals/081-table-cases.md); [091 · goroutine launch](../../../goals/091-goroutine-launch.md); [093 · explicit completion](../../../goals/093-explicit-completion.md); [core-unwind](../01-core-unwind/README.md).
 
-## Reserved source boundary
+## Source files
 
 Only `extensions/advanced-core/02-core-recover-boundary/contract.go` and
-`extensions/advanced-core/02-core-recover-boundary/contract_test.go` are reserved for later
-implementation. Both will use package `corecontract`; the latter owns
+`extensions/advanced-core/02-core-recover-boundary/contract_test.go` implement this
+experiment. Both use package `corecontract`; the latter owns
 `TestRecoverBoundary`. Select this directory as a package, not individual files.
-These source files do not exist yet; this document is the entire milestone now.
 
 ## Question and scope
 
@@ -34,7 +33,7 @@ A call through another ordinary helper returns nil. The
 provides the synchronization before the corresponding `Wait` returns.
 Neither rule depends on scheduler timing or compiler inlining choices.
 
-## Planned baseline and causal trace
+## Baseline and causal trace
 
 Keep event storage and two `any` result slots in a caller-owned result
 record. Call `wg.Add(1)` before launching one goroutine. In that worker,
@@ -94,9 +93,9 @@ different goroutine. That boundary is explained from the language contract,
 not demonstrated by deliberately crashing a process. No catch-all service,
 global state, additional workers, resource handles, or scheduling claims.
 
-## Planned verification and acceptance
+## Verification and acceptance
 
-After implementation, use this exact POSIX-shell command from the repository
+Use this exact POSIX-shell command from the repository
 root (the directory containing `go.mod`):
 
 ```sh
@@ -109,7 +108,7 @@ The installed compiler must meet the module minimum; do not lower it or
 rely on an automatic toolchain download. The timeout bounds test execution,
 not compilation, and is not an expected timing result.
 
-A fresh-checkout reviewer must read both future files and see the named
+A fresh-checkout reviewer must read both source files and see the named
 `RUN` and `PASS` markers for the baseline, exit 0, and the exact assertions
 specified above. An unmatched selector is not success. Run baseline → one
 variation in a disposable repository copy containing the implemented files →
