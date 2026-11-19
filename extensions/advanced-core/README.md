@@ -2,6 +2,7 @@
 
 The table records which milestones have verified implementations. Each milestone
 describes its baseline, controlled variation, and replay command.
+The [teaching companion](course/README.md) connects the eleven experiments in seven chapters.
 
 These small experiments extend the native language and standard-library
 contracts taught in the original course. They require **Go 1.27 or newer**
@@ -68,8 +69,7 @@ The current 17-chapter course explains implemented Goals 001–106.
 
 Each milestone specifies a small source boundary and one controlled
 variation. The evidence may be a test assertion, compiler rejection, or
-fresh-process stdout. Draft rows reserve source paths for future work.
-For implemented rows, replay the baseline, the variation in a disposable
+fresh-process stdout. For each milestone, replay the baseline, the variation in a disposable
 copy, and the unchanged baseline recheck,
 including exact test selection and any explicitly
 paired oracle change. A bug is not repaired by weakening its test.
@@ -79,8 +79,8 @@ Commands start at the root containing `go.mod`. The POSIX prefixes use
 explained in the operators guide. The examples use only the standard
 library, with no services or machine-specific helpers. Language/library
 contracts are distinct from diagnostic wording, timings, addresses, and
-internal fast paths. Stage B portability is a specification review, not
-cross-platform execution evidence.
+internal fast paths. All eleven baselines and controlled variations were verified
+with Go 1.27.3 on darwin/arm64.
 
 ## Original conditional boundary
 

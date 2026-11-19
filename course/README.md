@@ -33,6 +33,9 @@ make a prediction before running, then answer the comprehension checks.
 | E | [16 · Mutexes, races, and the detector](16-mutexes-races-and-the-detector.md) | 100–102 |
 | E | [17 · Cancellation, cleanup, and ready sets](17-cancellation-cleanup-and-ready-sets.md) | 103–106 |
 
+For seven additional readings on the eleven implemented extension milestones,
+see the [advanced-core teaching companion](../extensions/advanced-core/course/README.md).
+
 ## Run and interpret
 
 Use an installed Go 1.27 or newer toolchain. This repository's sole module
