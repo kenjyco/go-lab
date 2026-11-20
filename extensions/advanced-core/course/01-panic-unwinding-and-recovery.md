@@ -4,7 +4,7 @@ An error return gives the caller a value to inspect. A panic can skip the caller
 
 ## Where does execution continue?
 
-[01-core-unwind specification](../01-core-unwind/README.md) · [Implementation](../01-core-unwind/contract.go) · [Test and expectations](../01-core-unwind/contract_test.go)
+[Panic and defer trace](../01-core-unwind/contract.go) · [`TestUnwindTrace`](../01-core-unwind/contract_test.go)
 
 In `protected`, the leaf call sits between two writes to a caller-owned trace. A deferred closure registered above these lines stores the result of a direct `recover()` call in a second caller-owned slot.
 
@@ -39,7 +39,7 @@ On ordinary return the leaf finishes both defers, so `protected` reaches its nex
 
 ## Which defer catches the worker's panic?
 
-[02-core-recover-boundary specification](../02-core-recover-boundary/README.md) · [Implementation](../02-core-recover-boundary/contract.go) · [Test and expectations](../02-core-recover-boundary/contract_test.go)
+[Direct and indirect recovery](../02-core-recover-boundary/contract.go) · [`TestRecoverBoundary`](../02-core-recover-boundary/contract_test.go)
 
 The [original join example](../../../course/14-channels-goroutines-and-joins.md) waits for a worker to finish writing shared state. Here the writes happen in deferred closures in that worker. `wg.Add(1)` registers the task before launch. The worker defers `wg.Done()` first, then the outer recovery closure, then the inner one. The end of the worker and the caller's join read as follows.
 

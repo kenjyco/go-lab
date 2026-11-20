@@ -1,12 +1,12 @@
 # Chapter 07 — Maps, structs, pointers, and parameters
 
-[Course index](README.md) · Previous: [Arrays, slices, and backing storage](06-arrays-slices-and-backing-storage.md)
+[Course index](README.md) · Previous: [Arrays, slices, and backing storage](06-arrays-slices-and-backing-storage.md) · Next: [Defined types, methods, and interfaces](08-defined-types-methods-and-interfaces.md)
 
 ## Prerequisites and the central question
 
 You should be comfortable with zero values, assignment, multiple results, and function parameters. From the previous chapter, retain the distinction between a copied slice descriptor and the backing elements it references. If that distinction is uncertain, revisit it before continuing.
 
-Goals 046–056 extend one question: **what value was copied, and what storage can that value still reach?** Maps share entry data after assignment; structs copy their fields; pointers identify variables; parameters receive values. These are compatible rules, not competing explanations of assignment. By the end, you should be able to distinguish changing a local binding from changing something reached through its value.
+Start each trace with one question: **what value was copied, and what storage can that value still reach?** Maps share entry data after assignment; structs copy their fields; pointers identify variables; parameters receive values. These are compatible rules, not competing explanations of assignment. By the end, you should be able to distinguish changing a local binding from changing something reached through its value.
 
 ## Replay discipline
 
@@ -18,7 +18,7 @@ These programs are finite and nonblocking, so no external timeout is needed. All
 
 ## 1. A value alone cannot establish map presence
 
-Read [Goal 046](../goals/046-map-presence.md) and its [source](../lessons/046-map-presence/main.go). A map associates keys with element values. Here the keys are comparable strings and the elements are integers. Extract:
+Read [map presence](../lessons/046-map-presence/main.go). A map associates keys with element values. Here the keys are comparable strings and the elements are integers. Extract:
 
 ```go
 	m := map[string]int{"x": 0}
@@ -40,7 +40,7 @@ The lookup has two independent pieces of information. The first position is the 
 
 ## 2. Copying a map value preserves access to its data
 
-[Goal 047](../goals/047-map-sharing.md) and its [source](../lessons/047-map-sharing/main.go) separate two map variables from their entry data. Extract:
+Trace [shared map entries](../lessons/047-map-sharing/main.go). Two map variables can reach the same entry data. Extract:
 
 ```go
 	a := map[string]int{"x": 2}
@@ -67,7 +67,7 @@ The reference model explains observable sharing without requiring a particular i
 
 ## 3. Nil is a readable map state, not insertion storage
 
-Now distinguish absence of a key from absence of initialized map storage. Read [Goal 048](../goals/048-nil-map-read.md) and its [source](../lessons/048-nil-map-read/main.go). The declaration `var m map[string]int` gives the nil zero value.
+Now distinguish absence of a key from absence of initialized map storage. Inspect [the nil-map lookup](../lessons/048-nil-map-read/main.go). The declaration `var m map[string]int` gives the nil zero value.
 
 **Predict:** does looking up `"x"` panic, or report absence?
 
@@ -77,7 +77,7 @@ GOTOOLCHAIN=local go run ./lessons/048-nil-map-read/main.go
 
 It prints `0 false`. Reading a nil map is defined: no entry is present, so the result is the integer zero value and false. **Disposable hypothetical edit:** change only that declaration to `m := map[string]int{"x": 0}`. The output becomes `0 true`.
 
-[Goal 049](../goals/049-nil-map-write.md) and its [source](../lessons/049-nil-map-write/main.go) test the other side of the boundary. The baseline initializes `m := map[string]int{}`, then assigns `m["x"] = 2` and prints the entry.
+Inspect [the map insertion](../lessons/049-nil-map-write/main.go). The baseline initializes `m := map[string]int{}`, then assigns `m["x"] = 2` and prints the entry.
 
 **Predict:** does an initialized map need an existing entry before this assignment?
 
@@ -87,11 +87,11 @@ GOTOOLCHAIN=local go run ./lessons/049-nil-map-write/main.go
 
 It prints `2`. **Disposable hypothetical edit:** change only that initialization to `var m map[string]int`. The same insertion now panics at runtime; stdout is empty and the command exits nonzero. The failure is assignment to an entry in a nil map, before the print executes.
 
-The changed program is type-correct: both declarations give `m` the same map type. The runtime state differs. Do not treat every nonzero exit as confirmation; a syntax error would not establish this boundary. Conversely, Goal 048's successful read does not promise that every operation on nil succeeds.
+The changed program is type-correct: both declarations give `m` the same map type. The runtime state differs. Do not treat every nonzero exit as confirmation; a syntax error would not establish this boundary. Conversely, a successful nil-map read does not promise that every operation on nil succeeds.
 
 ## 4. Struct copying follows the values of its fields
 
-[Goal 050](../goals/050-struct-field-copy.md) and its [source](../lessons/050-struct-field-copy/main.go) use an anonymous struct type so no defined-type rules are needed. `struct{ N int }` describes one integer field; the literal gives `N` the value 2. After `b := a`, the two struct variables contain separate integer field values.
+Read [copying a struct field](../lessons/050-struct-field-copy/main.go). An anonymous struct keeps the focus on the field value. `struct{ N int }` describes one integer field; the literal gives `N` the value 2. After `b := a`, the two struct variables contain separate integer field values.
 
 **Predict:** what happens after `b.N = 9`?
 
@@ -101,7 +101,7 @@ GOTOOLCHAIN=local go run ./lessons/050-struct-field-copy/main.go
 
 Output is `2 9`. **Disposable hypothetical edit:** change only the write target from `b.N` to `a.N`. Output becomes `9 2`. The selector identifies which struct's field storage receives the assignment.
 
-But “structs are copied” does not imply that everything reachable from their fields becomes independent. Compare [Goal 051](../goals/051-struct-reference-field.md) and its [source](../lessons/051-struct-reference-field/main.go). Extract:
+But “structs are copied” does not imply that everything reachable from their fields becomes independent. Compare [a slice field in a copied struct](../lessons/051-struct-reference-field/main.go). Extract:
 
 ```go
 	a := struct{ Values []int }{Values: []int{2}}
@@ -122,7 +122,7 @@ Output is `9 9`. The struct copy includes a copied slice descriptor. Each struct
 
 ## 5. A copied pointer still identifies the same variable
 
-Read [Goal 052](../goals/052-pointer-copy.md) and its [source](../lessons/052-pointer-copy/main.go). Extract:
+Read [copying a pointer](../lessons/052-pointer-copy/main.go). Extract:
 
 ```go
 	n := 2
@@ -145,7 +145,7 @@ GOTOOLCHAIN=local go run ./lessons/052-pointer-copy/main.go
 
 Output is `9 9`. Both pointer values designate `n`; assigning through `*q` changes that variable. Reading `n` directly or through `*p` therefore observes 9. **Disposable hypothetical edit:** change only `*q = 9` to `*q = 8`. Output becomes `8 8`.
 
-A pointer need not designate a variable. [Goal 053](../goals/053-nil-pointer.md) and its [source](../lessons/053-nil-pointer/main.go) repeat the pointer-copy trace but print only `n`.
+A pointer need not designate a variable. Trace [a nil pointer](../lessons/053-nil-pointer/main.go). The program repeats the pointer-copy trace but prints only `n`.
 
 **Predict the baseline before introducing nil:**
 
@@ -163,7 +163,7 @@ The preceding assignments prepare a single explanation for three function exampl
 
 ### Slice: element write versus parameter replacement
 
-Read [Goal 054](../goals/054-slice-parameter.md) and its [source](../lessons/054-slice-parameter/main.go). The caller creates `a := []int{2}`, calls `change(a)`, then prints `a[0]`. The function's statement is `s[0] = 9`.
+Read [the slice parameter](../lessons/054-slice-parameter/main.go). The caller creates `a := []int{2}`, calls `change(a)`, then prints `a[0]`. The function's statement is `s[0] = 9`.
 
 **Predict:** does copying the descriptor prevent element mutation?
 
@@ -175,7 +175,7 @@ It prints `9`. At entry, `a` and `s` hold separate descriptors referring to the 
 
 ### Pointer: target write versus parameter replacement
 
-Read [Goal 055](../goals/055-pointer-parameter.md) and its [source](../lessons/055-pointer-parameter/main.go). The caller sets `n := 2`, passes `&n`, then prints `n`. The function assigns `*p = 9`.
+Read [the pointer parameter](../lessons/055-pointer-parameter/main.go). The caller sets `n := 2`, passes `&n`, then prints `n`. The function assigns `*p = 9`.
 
 **Predict:** is passing a pointer an exception to value passing?
 
@@ -187,7 +187,7 @@ It prints `9`. The copied pointer still identifies `n`. **Disposable hypothetica
 
 ### Map: entry write versus parameter replacement
 
-Read [Goal 056](../goals/056-map-parameter.md) and its [source](../lessons/056-map-parameter/main.go). The caller initializes `a := map[string]int{"x": 2}`, calls `change(a)`, then prints `a["x"]`. Extract:
+Read [the map parameter](../lessons/056-map-parameter/main.go). The caller initializes `a := map[string]int{"x": 2}`, calls `change(a)`, then prints `a["x"]`. Extract:
 
 ```go
 func change(m map[string]int) {
@@ -205,9 +205,9 @@ It prints `9`. **Disposable hypothetical edit:** replace only the statement with
 
 ## Comprehension checks
 
-1. **Does a lookup result of zero establish absence?** No. Goal 046's stored zero yields `0 true`; its missing key yields `0 false`. Presence requires the second result. See [source](../lessons/046-map-presence/main.go) and [goal](../goals/046-map-presence.md).
-2. **Why does a nil-map insertion fail even though a nil-map lookup succeeds?** The language defines reads to report absence, but insertion requires initialized map storage. The insertion program compiles and then panics; it is not a type rejection. See [048 source](../lessons/048-nil-map-read/main.go)/[goal](../goals/048-nil-map-read.md) and [049 source](../lessons/049-nil-map-write/main.go)/[goal](../goals/049-nil-map-write.md).
-3. **Why does the copied struct in Goal 051 still share an element?** Its copied field is a slice descriptor, not a new backing array. Both field values reach the same element. See [source](../lessons/051-struct-reference-field/main.go) and [goal](../goals/051-struct-reference-field.md).
-4. **Why do all three parameter-rebinding variants leave the caller's printed value at 2?** Each replaces only local parameter storage. None writes the old shared element, pointed-to variable, or map entry. See [054 source](../lessons/054-slice-parameter/main.go)/[goal](../goals/054-slice-parameter.md), [055 source](../lessons/055-pointer-parameter/main.go)/[goal](../goals/055-pointer-parameter.md), and [056 source](../lessons/056-map-parameter/main.go)/[goal](../goals/056-map-parameter.md).
+1. **Does a lookup result of zero establish absence?** No. The map’s stored zero yields `0 true`; its missing key yields `0 false`. Presence requires the second result. See [map presence](../lessons/046-map-presence/main.go).
+2. **Why does a nil-map insertion fail even though a nil-map lookup succeeds?** The language defines reads to report absence, but insertion requires initialized map storage. The insertion program compiles and then panics; it is not a type rejection. See [reading a nil map](../lessons/048-nil-map-read/main.go) and [writing to a nil map](../lessons/049-nil-map-write/main.go).
+3. **Why does the copied struct with a slice field still share an element?** Its copied field is a slice descriptor, not a new backing array. Both field values reach the same element. See [a slice field in a copied struct](../lessons/051-struct-reference-field/main.go).
+4. **Why do all three parameter-rebinding variants leave the caller's printed value at 2?** Each replaces only local parameter storage. None writes the old shared element, pointed-to variable, or map entry. See [the slice parameter](../lessons/054-slice-parameter/main.go), [the pointer parameter](../lessons/055-pointer-parameter/main.go), and [the map parameter](../lessons/056-map-parameter/main.go).
 
 Carry forward two separate questions: **which binding receives this assignment, and what target does its value reach?** Next, defined types, methods, and interfaces will add type identity and method availability to this storage model—not replace the copying rules.

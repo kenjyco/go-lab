@@ -1,12 +1,12 @@
 # Chapter 10 — Functions, defer, and file ownership
 
-[Course index](README.md) · Previous: [Variadics and error contracts](09-variadics-and-error-contracts.md)
+[Course index](README.md) · Previous: [Variadics and error contracts](09-variadics-and-error-contracts.md) · Next: [Packages, modules, and exports](11-packages-modules-and-exports.md)
 
 ## Prerequisites and route
 
 Bring the previous chapter's distinction between receiving an error and deciding what to do with it. Also recall lexical scope, assignment to an existing variable, pointer copying, and ordinary function calls. A copied pointer can still reach the same object; an `error` is an ordinary result, not an automatic interruption.
 
-Goals 071–076 connect three questions: **what operation is stored, when does it read its inputs, and who is responsible for cleanup?** We move from function values to closures, separate deferred argument evaluation from deferred execution, then use those rules to close a successfully opened file on either ordinary return path. Finally, failed acquisition shows when there is no resource to clean up.
+Trace three questions: **what operation is stored, when does it read its inputs, and who is responsible for cleanup?** We move from function values to closures, separate deferred argument evaluation from deferred execution, then use those rules to close a successfully opened file on either ordinary return path. Finally, failed acquisition shows when there is no resource to clean up.
 
 ## Replay discipline
 
@@ -18,7 +18,7 @@ All baseline and prescribed changed runs shown here exit 0 with empty stderr. Ou
 
 ## 1. Storing an operation is not executing it
 
-Read [Goal 071](../goals/071-function-value.md) and its [source](../lessons/071-function-value/main.go). Function declaration extract:
+Read [storing `double`](../lessons/071-function-value/main.go). Function declaration extract:
 
 ```go
 func double(n int) int { return n + n }
@@ -47,11 +47,11 @@ Expected stdout:
 
 **Disposable hypothetical edit:** change only `f(2)` to `f(5)`. The command prints `10`. The function body and stored operation are unchanged; the input changes the addition from `2 + 2` to `5 + 5`.
 
-The function-value rule has a boundary: a function type's zero value is nil, and calling a nil function value panics. That is a language boundary described by the linked source and goal, not a failure exercised by this variation. The baseline initializes `f` with a callable value.
+The function-value rule has a boundary: a function type's zero value is nil, and calling a nil function value panics. That is a language boundary documented under “Calls” in the Go specification, not a failure exercised by this variation. The baseline initializes `f` with a callable value.
 
 ## 2. A closure keeps access to a variable
 
-[Goal 072](../goals/072-captured-variable.md) and its [source](../lessons/072-captured-variable/main.go) add an enclosing binding. Extract:
+Trace [reading a captured variable](../lessons/072-captured-variable/main.go). Extract:
 
 ```go
 	n := 2
@@ -81,7 +81,7 @@ It prints `5`. Trace the dependencies:
 
 ## 3. Defer separates registration from invocation
 
-Now read [Goal 073](../goals/073-deferred-arguments.md) and its [source](../lessons/073-deferred-arguments/main.go). Registration extract:
+Now read [evaluating a deferred argument](../lessons/073-deferred-arguments/main.go). Registration extract:
 
 ```go
 	n := 2
@@ -115,11 +115,11 @@ The key is to separate two events. At the `defer` statement, Go evaluates the fu
 
 The later assignment still makes the immediate print produce 5. Only the saved argument differs. The nearby explanatory comment describes the baseline; it does not override the edited expression.
 
-Do not substitute a closure reading `n` later for this controlled change. That would change the operation being deferred and move the read into a function body, a distinct experiment. The contrast with Goal 072 is precisely the difference between an argument evaluated during registration and a variable read during later body execution. Neither example requires named results or panic/recover.
+Do not substitute a closure reading `n` later for this controlled change. That would change the operation being deferred and move the read into a function body, a distinct experiment. The contrast with the captured variable is precisely the difference between an argument evaluated during registration and a variable read during later body execution. Neither example requires named results or panic/recover.
 
 ## 4. Return paths share a last-in-first-out cleanup order
 
-Read [Goal 074](../goals/074-defer-return-order.md) and its [source](../lessons/074-defer-return-order/main.go). Registration extract:
+Read [reverse defer order](../lessons/074-defer-return-order/main.go). Registration extract:
 
 ```go
 	defer fmt.Println(1)
@@ -155,7 +155,7 @@ The boundary is the **surrounding function**, not a block or loop iteration. As 
 
 ## 5. Ownership: one successful acquisition, one designated closer
 
-[Goal 075](../goals/075-owned-file-cleanup.md) brings these rules together in its [source](../lessons/075-owned-file-cleanup/main.go), using the supplied [fixture](../lessons/075-owned-file-cleanup/fixture.txt). The program calls `os.Open` with `"lessons/075-owned-file-cleanup/fixture.txt"`. This path is relative to the repository root, **not** to the source file. Keep the root working directory.
+The [file cleanup program](../lessons/075-owned-file-cleanup/main.go) uses the supplied [fixture](../lessons/075-owned-file-cleanup/fixture.txt). The program calls `os.Open` with `"lessons/075-owned-file-cleanup/fixture.txt"`. This path is relative to the repository root, **not** to the source file. Keep the root working directory.
 
 Before running, follow the acquisition check. If `os.Open` returns a non-nil error, `main` prints an open-failure report and returns without transferring ownership. After success, it creates `state := cleanupState{}` and calls `useOwned(f, early, &state)`.
 
@@ -170,7 +170,7 @@ The helper's deferred closure is this extract:
 	}()
 ```
 
-Here the deferred call has no explicit arguments. Its body later accesses the helper's `f` and `state` bindings. The copied pointers reach the same file and the caller-owned state. This is the closure mechanism from Goal 072 combined with the return timing from Goals 073–074, not named-return scaffolding.
+Here the deferred call has no explicit arguments. Its body later accesses the helper's `f` and `state` bindings. The copied pointers reach the same file and the caller-owned state. This is the closure mechanism combined with deferred execution at return, not named-return scaffolding.
 
 **Predict:** when `useOwned` returns normally, can the caller immediately inspect the completed cleanup, and does a count of one alone prove success?
 
@@ -206,7 +206,7 @@ The path label changes, but the registered closure still runs before return. Tog
 
 ## 6. Failed acquisition creates no cleanup responsibility
 
-Read [Goal 076](../goals/076-failed-acquisition.md), its [source](../lessons/076-failed-acquisition/main.go), and its [fixture](../lessons/076-failed-acquisition/fixture.txt). This self-contained program uses the same small `cleanupState` design. Its helper registers a closure that records one `Close` result, then returns immediately. The caller checks `state.err` before reporting the count.
+Read [handling a failed open](../lessons/076-failed-acquisition/main.go) and its [fixture](../lessons/076-failed-acquisition/fixture.txt). This self-contained program uses the same small `cleanupState` design. Its helper registers a closure that records one `Close` result, then returns immediately. The caller checks `state.err` before reporting the count.
 
 **Predict:** on successful acquisition, is cleanup complete even though the helper has no other work?
 
@@ -228,15 +228,15 @@ acquired false
 close calls 0
 ```
 
-This is not Goal 075's early return after success. The open fails **before** helper invocation, so no cleanup is registered and no acquired file exists to transfer. The caller neither uses nor closes the failed handle. The zero count reflects that control flow; no attempt was made and silently ignored.
+This is not an early return after success. The open fails **before** helper invocation, so no cleanup is registered and no acquired file exists to transfer. The caller neither uses nor closes the failed handle. The zero count reflects that control flow; no attempt was made and silently ignored.
 
 The program uses `errors.Is(err, os.ErrNotExist)` rather than matching message text. Other environmental errors take a separate verification-failure path, printing an unexpected-error report and exiting nonzero. Their full diagnostics are environment-dependent. Even the missing-file classification must be interpreted with the intended working directory: accidentally running outside the root could make the baseline fixture unavailable and would not verify the planned baseline.
 
 ## Comprehension checks
 
-1. **Why does the closure print 5 while the deferred argument prints 2?** In [072 source](../lessons/072-captured-variable/main.go)/[goal](../goals/072-captured-variable.md), the closure reads the shared variable when called. In [073 source](../lessons/073-deferred-arguments/main.go)/[goal](../goals/073-deferred-arguments.md), `n` is evaluated as an argument during registration. Delaying invocation does not delay that argument evaluation.
-2. **Does an early return discard pending defers?** No. In [074 source](../lessons/074-defer-return-order/main.go)/[goal](../goals/074-defer-return-order.md), both were registered before the branch, so both run in reverse order. Only the ordinary print is skipped.
-3. **Could `calls == 1` alone establish successful cleanup?** No. [075 source](../lessons/075-owned-file-cleanup/main.go)/[goal](../goals/075-owned-file-cleanup.md) separately records the actual `Close` error and classifies a later read as closed. An attempted operation and its successful result are different facts.
-4. **Why not give the failed-open handle to the helper for consistency?** [076 source](../lessons/076-failed-acquisition/main.go)/[goal](../goals/076-failed-acquisition.md) transfers ownership only after success. Failed acquisition creates no resource requiring release; the zero-call path is intentional, not missing cleanup.
+1. **Why does the closure print 5 while the deferred argument prints 2?** In [reading a captured variable](../lessons/072-captured-variable/main.go), the closure reads the shared variable when called. In [evaluating a deferred argument](../lessons/073-deferred-arguments/main.go), `n` is evaluated as an argument during registration. Delaying invocation does not delay that argument evaluation.
+2. **Does an early return discard pending defers?** No. In [reverse defer order](../lessons/074-defer-return-order/main.go), both were registered before the branch, so both run in reverse order. Only the ordinary print is skipped.
+3. **Could `calls == 1` alone establish successful cleanup?** No. [closing an acquired file](../lessons/075-owned-file-cleanup/main.go) separately records the actual `Close` error and classifies a later read as closed. An attempted operation and its successful result are different facts.
+4. **Why not give the failed-open handle to the helper for consistency?** [handling a failed open](../lessons/076-failed-acquisition/main.go) transfers ownership only after success. Failed acquisition creates no resource requiring release; the zero-call path is intentional, not missing cleanup.
 
 You now have a sequential model of stored operations, captured bindings, deferred calls, and explicit ownership. The next topic changes the organizational boundary: how selected files, packages, modules, imports, and exported names fit together.

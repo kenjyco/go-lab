@@ -6,7 +6,7 @@
 
 You need assignment and value copying, `make`, function literals and captured variables, ordinary calls, deferred calls, and the difference between an `Example` output check and a `testing.T` assertion. Chapter 13's experimental discipline carries forward: predict first, change one mechanism, and distinguish what an observation proves from what it merely suggests. Generics are not needed here.
 
-Goals 089–095 separate three questions: **Can this communication proceed? Which channel do these values refer to? Has the task completed?** A buffer answers part of the first question; assignment answers the second; an explicit completion contract answers the third. Receiving a number is not automatically a join.
+These examples separate three questions: **Can this communication proceed? Which channel do these values refer to? Has the task completed?** A buffer answers part of the first question; assignment answers the second; an explicit completion contract answers the third. Receiving a number is not automatically a join.
 
 Use installed **Go 1.27 or newer**. Every command below starts at the **repository root**, including in a disposable copy. `GOTOOLCHAIN=local` selects the installed toolchain rather than downloading one. This prefix is POSIX shell syntax; other shells require their own environment-variable syntax.
 
@@ -14,7 +14,7 @@ All controlled variants are **disposable hypothetical edits**: change only a dis
 
 ## 1. Start with a channel, not concurrency
 
-Read [Goal 089](../goals/089-buffered-channel.md) and its [complete program](../lessons/089-buffered-channel/main.go). `chan int` is a channel type whose elements are integers. `make` creates an initialized channel; its second argument sets the buffer capacity. `ch <- 7` sends, while `<-ch` receives a value.
+Read [the buffered transfer](../lessons/089-buffered-channel/main.go). `chan int` is a channel type whose elements are integers. `make` creates an initialized channel; its second argument sets the buffer capacity. `ch <- 7` sends, while `<-ch` receives a value.
 
 Program extracts:
 
@@ -47,7 +47,7 @@ The controlled edit changes only the sent value from 7 to 8. Predict `8\n`, then
 
 ## 2. Copying a channel value does not copy its buffer
 
-[Goal 090](../goals/090-channel-reference.md) and its [program](../lessons/090-channel-reference/main.go) distinguish assignment from allocation. Extract:
+The [channel-copy program](../lessons/090-channel-reference/main.go) distinguishes assignment from allocation. Extract:
 
 ```go
 	a := make(chan int, 1)
@@ -80,7 +80,7 @@ The replay exits 0 with that result. Now there are two objects: `a` remains empt
 
 ## 3. Launching is not waiting
 
-[Goal 091](../goals/091-goroutine-launch.md), its [program](../lessons/091-goroutine-launch/main.go), and its [Example](../lessons/091-goroutine-launch/main_test.go) introduce a new thread of control without changing the familiar capacity-one channel. Extract:
+The [worker launch](../lessons/091-goroutine-launch/main.go) and its [Example](../lessons/091-goroutine-launch/main_test.go) introduce a new thread of control without changing the familiar capacity-one channel. Extract:
 
 ```go
 	go func() {
@@ -108,7 +108,7 @@ Two schedules explain the same baseline result. The worker might send into the b
 
 ## 4. Remove storage: communication becomes a rendezvous
 
-Read [Goal 092](../goals/092-unbuffered-rendezvous.md), its [program](../lessons/092-unbuffered-rendezvous/main.go), and [Example](../lessons/092-unbuffered-rendezvous/main_test.go). It uses `values := make(chan int)`: omitted capacity means an **unbuffered** channel. There is no queue slot in which the send can finish independently of a receiver.
+Read [the unbuffered transfer](../lessons/092-unbuffered-rendezvous/main.go) and its [Example](../lessons/092-unbuffered-rendezvous/main_test.go). It uses `values := make(chan int)`: omitted capacity means an **unbuffered** channel. There is no queue slot in which the send can finish independently of a receiver.
 
 **Predict:** with the worker still launched using `go`, the Example checks `7\n` and passes.
 
@@ -122,7 +122,7 @@ The controlled edit changes only `make(chan int)` to `make(chan int, 1)`. Predic
 
 ## 5. Join the task's remaining work
 
-[Goal 093](../goals/093-explicit-completion.md), [completion](../lessons/093-explicit-completion/main.go), and [TestCompletion](../lessons/093-explicit-completion/main_test.go) make the distinction observable. The worker now writes shared state **after** sending. Extract:
+The [joined worker](../lessons/093-explicit-completion/main.go) and [TestCompletion](../lessons/093-explicit-completion/main_test.go) make the distinction observable. The worker now writes shared state **after** sending. Extract:
 
 ```go
 	wg.Add(1)
@@ -164,7 +164,7 @@ For the controlled edit, change only the post-send assignment to `finished = 2` 
 
 ## 6. A blocked rendezvous is a reachability problem
 
-[Goal 094](../goals/094-bounded-blocking.md), [rendezvous](../lessons/094-bounded-blocking/main.go), and [TestRendezvous](../lessons/094-bounded-blocking/main_test.go) retain explicit registration, unbuffered communication, and a join.
+The [bounded rendezvous](../lessons/094-bounded-blocking/main.go) and [TestRendezvous](../lessons/094-bounded-blocking/main_test.go) retain explicit registration, unbuffered communication, and a join.
 
 **Predict baseline:** the sender and receiver can meet, the deferred `Done` permits `Wait` to return, and the assertion sees 7.
 
@@ -183,11 +183,11 @@ Predict the execution path before observing:
 
 The observed command exits 1 under the test timeout. Its diagnostic identifies `TestRendezvous` as unfinished and a **channel-send-blocked** goroutine in `rendezvous.func1`, called synchronously by `rendezvous`, then by `TestRendezvous`. Inspect that stack relationship, not just the timeout headline. Goroutine numbers, addresses, paths, and durations are not portable exact output. A direct deadlock report, if emitted instead, must establish the same blocked-send cause.
 
-This is runtime **blocking**, terminated by the test harness's timeout panic—not a compile failure, vet rejection, wrong-value assertion, or race diagnosis. An unrelated build deadline would prove nothing about the send. Confirm the failed test process has terminated, then rerun the unchanged baseline. More scheduling time cannot repair an unreachable receiver.
+This is runtime **blocking**, terminated by the test harness's timeout panic—not a compile failure, vet rejection, wrong-value assertion, or race diagnosis. If needed, bound the whole command to 60 seconds separately. Reaching that outer build or command deadline gives no evidence about the blocked send. Confirm the failed test process has terminated, then rerun the unchanged baseline. More scheduling time cannot repair an unreachable receiver.
 
 ## 7. Simplify task tracking, not its contract
 
-[Goal 095](../goals/095-waitgroup-go.md), its [implementation](../lessons/095-waitgroup-go/main.go), and [TestWaitGroupGo](../lessons/095-waitgroup-go/main_test.go) compare the explicit pattern with `WaitGroup.Go`. The committed baseline uses `Add(1)`, a launched function with deferred `Done`, and `Wait` before returning shared `result`.
+The [task-tracking example](../lessons/095-waitgroup-go/main.go) and [TestWaitGroupGo](../lessons/095-waitgroup-go/main_test.go) compare the explicit pattern with `WaitGroup.Go`. The baseline uses `Add(1)`, a launched function with deferred `Done`, and `Wait` before returning shared `result`.
 
 **Predict:** the named test sees 7 after the join; `main` itself prints nothing.
 
@@ -201,11 +201,11 @@ The helper starts a new goroutine and tracks its task; when the function returns
 
 ## Comprehension checks
 
-1. **Why does allocating a new `b` change only the first output line in 090?** In [the program](../lessons/090-channel-reference/main.go), send and receive both use `b`, which remains capacity one. Only sharing with `a` changes; [Goal 090](../goals/090-channel-reference.md) therefore predicts `0 1` followed by 7.
-2. **Does the unbuffered receive in 093 authorize reading `finished` immediately?** No. [The worker](../lessons/093-explicit-completion/main.go) writes it after the send. [Goal 093](../goals/093-explicit-completion.md) requires the `Done`/`Wait` boundary before reading that state; a receive is not proof of later work.
-3. **Would a longer timeout fix the 094 variant?** No. [The source](../lessons/094-bounded-blocking/main.go) places the receiver after the synchronous call. [Goal 094](../goals/094-bounded-blocking.md) requires blocked-send evidence because the problem is unreachable progress, not slow execution.
-4. **Can 095 remove `Wait` after adopting `wg.Go`?** No. [The implementation](../lessons/095-waitgroup-go/main.go) must still wait before returning the shared result. [Goal 095](../goals/095-waitgroup-go.md) changes task registration and launch, not the need for completion synchronization.
+1. **Why does allocating a new `b` change only the first output line in the channel-copy example?** In [the program](../lessons/090-channel-reference/main.go), send and receive both use `b`, which remains capacity one. Only sharing with `a` changes. Expect `0 1` followed by 7.
+2. **Does the unbuffered receive from the worker authorize reading `finished` immediately?** No. [The worker](../lessons/093-explicit-completion/main.go) writes it after the send. The caller needs the `Done`/`Wait` boundary before reading that state; a receive is not proof of later work.
+3. **Would a longer timeout fix the synchronous send?** No. [The source](../lessons/094-bounded-blocking/main.go) places the receiver after the synchronous call. A blocked-send stack identifies the operation that cannot proceed.
+4. **Can the caller remove `Wait` after adopting `wg.Go`?** No. [The implementation](../lessons/095-waitgroup-go/main.go) must still wait before returning the shared result. The variation changes task registration and launch, not the need for completion synchronization.
 
 ## Carry forward
 
-Keep communication, stream state, and task completion separate. This chapter's [completion example](../lessons/093-explicit-completion/main.go) and [Goal 093](../goals/093-explicit-completion.md) supply the join contract. As the next chapter introduces channel closing and ranging, do not substitute either for that contract: a close, a receive, or finishing a channel range does not by itself establish the worker's subsequent return. Ask which event orders the work you actually need to observe.
+Keep communication, stream state, and task completion separate. This chapter's [completion example](../lessons/093-explicit-completion/main.go) demonstrates the join contract. As the next chapter introduces channel closing and ranging, do not substitute either for that contract: a close, a receive, or finishing a channel range does not by itself establish the worker's subsequent return. Ask which event orders the work you actually need to observe.

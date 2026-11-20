@@ -1,33 +1,16 @@
 # One Language Deep — Go
 
-Learn Go by reading small programs, predicting their behavior, and changing
-one thing at a time. The [ordered goals](goals/README.md) progress from
-expressions and named values to storage, interfaces, errors, concurrency,
-and evidence-based design investigations.
+Follow the [17-chapter Go course](course/README.md), starting with
+[Reading Go expressions](course/01-reading-go-expressions.md). Read a small
+program, predict what it will do, then run it. Change one thing in a
+disposable copy and explain why the observation changes.
 
-For a connected explanation of the implemented Goals 001–106, follow the
-[learner course](course/README.md). Its 17 chapters connect predictions,
-source reading, controlled changes, and comprehension checks. The ordered
-goal catalog remains the detailed replay reference.
+To run the examples, use the complete local source folder provided to you
+and an installed **Go 1.27 or newer**. Open a terminal at the repository root,
+the directory containing [go.mod](go.mod), `lessons/`, and `course/`.
+Git is optional for reading and running the supplied files.
+The [first-program instructions](OPERATORS-GUIDE.md#open-the-repository-and-run-the-first-program)
+cover checking your toolchain and running the example in your shell.
 
-For additional Go experiments, see the
-[advanced-core extension](extensions/advanced-core/README.md).
-Its index records the current status of each milestone.
-
-For host setup and verified run commands, see the [operators guide](OPERATORS-GUIDE.md).
-
-Start with [Goal 001](goals/001-read-expression.md), then
-[Goal 002](goals/002-name-value.md). Each specification gives prerequisites,
-source paths, a replay command, a baseline prediction, one controlled
-variation, and verification criteria. Source files are added as the lessons
-are implemented; a specification alone is not an executable example.
-
-Use an installed Go toolchain. The complete curriculum targets Go 1.27 or
-newer and uses the standard library without external dependencies. Run
-commands from this repository's root unless a goal says otherwise. The
-opening lessons run by explicit filename; Goal 078 introduces the single
-local module.
-
-Try variations in disposable copies, then explain why the observations
-match the language or library contract. The [learning map](.context/README.md)
-shows how to navigate and find version-matched documentation.
+For further study, choose a reading from the optional
+[advanced-core teaching companion](extensions/advanced-core/course/README.md).

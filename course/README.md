@@ -1,40 +1,70 @@
-# A course through the accepted Go programs
+# One Language Deep — A course in Go
 
-Learn to predict what a small program does, run it, change one condition,
-and explain why the result changes. This course connects the existing
-[ordered goals](../goals/README.md) into conceptual chapters. The original
-programs and tests remain the executable source of truth; every chapter
-links to them and to the corresponding specifications.
+Start with the first program and follow the chapters in order. Each chapter
+builds on earlier predictions. You need to be able to open a file and run
+a terminal command. You can learn the Go syntax as you go.
 
-Start with Chapter 01. No earlier Go knowledge is assumed, but you should
-be able to open a text file, find a directory, and run a terminal command.
-Later chapters state the earlier concepts they use. Read the explanation,
-make a prediction before running, then answer the comprehension checks.
+## Try the first example
+
+Open the [addition program](../lessons/001-read-expression/main.go).
+What line will `fmt.Println(2 + 3)` print? With Go 1.27 or newer installed,
+run this from the directory containing `go.mod` in your local source folder:
+
+```sh
+GOTOOLCHAIN=local go run ./lessons/001-read-expression/main.go
+```
+
+Look for `5` followed by a newline, empty stderr, and exit status 0.
+[Chapter 01](01-reading-go-expressions.md) traces the expression and gives
+you one operand to change in a copy. For host setup and other shells, use
+the [first-program instructions](../OPERATORS-GUIDE.md#open-the-repository-and-run-the-first-program).
 
 ## Chapters
 
-| Phase | Chapter | Goals |
-| --- | --- | --- |
-| A | [01 · Reading Go expressions](01-reading-go-expressions.md) | 001–005 |
-| A | [02 · Types, constants, and conversions](02-types-constants-conversions.md) | 006–011 |
-| A | [03 · Bindings, scope, and syntax](03-bindings-scope-and-syntax.md) | 012–018 |
-| A | [04 · Functions, control flow, and Example tests](04-functions-control-and-example-tests.md) | 019–029 |
-| B | [05 · Strings, bytes, and runes](05-strings-bytes-and-runes.md) | 030–034 |
-| B | [06 · Arrays, slices, and backing storage](06-arrays-slices-and-backing-storage.md) | 035–045 |
-| B | [07 · Maps, structs, pointers, and parameters](07-maps-structs-pointers-and-parameters.md) | 046–056 |
-| C | [08 · Defined types, methods, and interfaces](08-defined-types-methods-and-interfaces.md) | 057–063 |
-| C | [09 · Variadics and error contracts](09-variadics-and-error-contracts.md) | 064–070 |
-| C | [10 · Functions, defer, and file ownership](10-functions-defer-and-file-ownership.md) | 071–076 |
-| D | [11 · Packages, modules, and exports](11-packages-modules-and-exports.md) | 077–079 |
-| D | [12 · Testing, vet, and executable evidence](12-testing-vet-and-executable-evidence.md) | 080–082; 029 revisited |
-| D | [13 · Generics, library choice, and benchmarks](13-generics-library-choice-and-benchmarks.md) | 083–088 |
-| E | [14 · Channels, goroutines, and joins](14-channels-goroutines-and-joins.md) | 089–095 |
-| E | [15 · Select, closure, and channel states](15-select-closure-and-channel-states.md) | 096–099 |
-| E | [16 · Mutexes, races, and the detector](16-mutexes-races-and-the-detector.md) | 100–102 |
-| E | [17 · Cancellation, cleanup, and ready sets](17-cancellation-cleanup-and-ready-sets.md) | 103–106 |
+### Expressions, types and control flow
 
-For seven additional readings on the eleven implemented extension milestones,
-see the [advanced-core teaching companion](../extensions/advanced-core/course/README.md).
+| Chapter | Central question |
+| --- | --- |
+| [01 · Reading Go expressions](01-reading-go-expressions.md) | How do operands and operators determine the value that gets printed? |
+| [02 · Types, constants, and conversions](02-types-constants-conversions.md) | When must a constant fit a type, and when do you need a conversion? |
+| [03 · Bindings, scope, and syntax](03-bindings-scope-and-syntax.md) | Which variable does a name denote, and when does a newline affect parsing? |
+| [04 · Functions, control flow, and Example tests](04-functions-control-and-example-tests.md) | How can you trace a call through a branch or loop and check its result? |
+
+### Text, values and shared storage
+
+| Chapter | Central question |
+| --- | --- |
+| [05 · Strings, bytes, and runes](05-strings-bytes-and-runes.md) | Does this operation report a byte, a byte position, or a decoded rune? |
+| [06 · Arrays, slices, and backing storage](06-arrays-slices-and-backing-storage.md) | After copying, reslicing, or appending, which elements still share storage? |
+| [07 · Maps, structs, pointers, and parameters](07-maps-structs-pointers-and-parameters.md) | Which changes reach the caller when a function receives a copied value? |
+
+### Methods, errors and ownership
+
+| Chapter | Central question |
+| --- | --- |
+| [08 · Defined types, methods, and interfaces](08-defined-types-methods-and-interfaces.md) | When can you call a method, and which types satisfy its interface? |
+| [09 · Variadics and error contracts](09-variadics-and-error-contracts.md) | What do variadic arguments carry, and which error relationships survive wrapping? |
+| [10 · Functions, defer, and file ownership](10-functions-defer-and-file-ownership.md) | When are deferred arguments evaluated, and who closes an acquired file? |
+
+### Packages, testing and library choices
+
+| Chapter | Central question |
+| --- | --- |
+| [11 · Packages, modules, and exports](11-packages-modules-and-exports.md) | Which files supply a declaration, and which names can a caller import and use? |
+| [12 · Testing, vet, and executable evidence](12-testing-vet-and-executable-evidence.md) | Did a test run and fail, or did a static check prevent execution? |
+| [13 · Generics, library choice, and benchmarks](13-generics-library-choice-and-benchmarks.md) | What does a first-match test establish, and what can a benchmark measure? |
+
+### Concurrency, synchronization and cancellation
+
+| Chapter | Central question |
+| --- | --- |
+| [14 · Channels, goroutines, and joins](14-channels-goroutines-and-joins.md) | Does receiving a value tell you that the sending worker has finished? |
+| [15 · Select, closure, and channel states](15-select-closure-and-channel-states.md) | What makes a channel operation ready, and how do you recognize exhaustion? |
+| [16 · Mutexes, races, and the detector](16-mutexes-races-and-the-detector.md) | What orders conflicting accesses, and what can an instrumented run demonstrate? |
+| [17 · Cancellation, cleanup, and ready sets](17-cancellation-cleanup-and-ready-sets.md) | When can a worker stop, and when can the caller safely inspect cleanup results? |
+
+For eleven optional experiments in seven readings, visit the
+[advanced-core teaching companion](../extensions/advanced-core/course/README.md).
 
 ## Run and interpret
 
@@ -44,18 +74,19 @@ use the standard library without external dependencies. Replays for this
 course were checked with Go 1.27.3. Run `go version` to identify yours.
 
 Commands start at the repository root unless a chapter explicitly names
-another working directory. The early goals select individual files;
-Goal 077 selects two files, and Goal 078 introduces module-aware package
-commands. A package test runs with that package's directory as its working
-directory, which matters for the fixture in Goal 105. Some lessons have no
+another working directory. The opening examples select individual files. Chapter 11 selects two files
+for one build, then imports a package from the same module. A package test runs with that package's directory as its working
+directory, which matters for the file-cleanup test in Chapter 17. Some lessons have no
 printing `main`: use their named tests to observe the claimed behavior.
 
 The commands use POSIX-shell `GOTOOLCHAIN=local` prefixes to select the
 installed toolchain. In other shells, set that environment variable using
-the shell's own syntax. Do not interpret the prefix as Go code. Test
+the shell's own syntax. Do not interpret the prefix as Go code. Ordinary named-test
 commands include `-count=1` to avoid cached results and a named selector.
 Confirm the intended `RUN` and `PASS` markers: an unmatched selector can
-still exit successfully without executing the intended test.
+still exit successfully without executing the intended test. Chapter 13 first
+checks the search contract, then uses `-run '^$'` and `-count=5` to skip
+ordinary tests and collect five samples for each selected benchmark.
 
 Make a disposable copy of the repository for every controlled source
 change. Start with the unchanged baseline, edit only the stated condition
@@ -72,15 +103,21 @@ are observations rather than portable constants. For `-race`, establish
 supported instrumentation and its C-toolchain requirements before treating
 a successful instrumented test as evidence.
 
-Use the [reference map](../.context/README.md) to find the specification,
-memory model, `go doc`, and `go help` shipped with your installed version.
+Use `go env GOROOT` to locate `doc/go_spec.html` and `doc/go_mem.html` in
+your installation. Use `go doc` for library contracts and `go help` for tool behavior.
 The chapters distinguish language rules, library contracts, tool checks,
 test assertions, and measurements. A single passing run cannot replace
 those distinctions.
 
 ## Create a disposable practice checkout
 
-With Git installed, open a POSIX shell (such as sh, bash, or zsh) at the
+If you have a supplied source folder, duplicate the whole folder in a
+temporary location outside the original. Open a terminal in the copy beside
+its `go.mod`, make the indicated edit there, and return to the original
+folder for the unchanged recheck. This works without Git and includes the
+files as they stand.
+
+To practice from the committed version of a local Git repository, open a POSIX shell (such as sh, bash, or zsh) at the
 root of your existing local repository—the directory containing `go.mod`.
 Run these commands in the same terminal, stopping if any command fails:
 
@@ -113,14 +150,9 @@ original repository. Repeat the setup for a fresh experiment.
 
 ## When not to build an abstraction
 
-Goals 001–106 are implemented. [Goal 107](../goals/107-structure-evaluation.md)
-and [Goal 108](../goals/108-component-composition.md) remain **conditional and
-not implemented**. The accepted first-match search evidence supports
-`slices.Index` for the ordinary operation; the retained benchmark samples
-do not establish a need for another structure. No evidence-motivated
-Goal 107 protocol has been selected. Goal 108 requires an accepted Goal 107
-result and a separately accepted composition protocol.
-
-That boundary is a useful conclusion about evidence, not another runnable
-lesson or a completed capstone. Keep the simplest supported library choice
-until an actual requirement justifies a different experiment.
+For ordinary first-match search, use `slices.Index`. The [retained benchmark
+samples](13-generics-library-choice-and-benchmarks.md#retained-observations-not-a-new-winner)
+cover one workload and do not justify a new data structure. A composition
+experiment would need both a justified structure result and a separate
+protocol for testing how its parts work together. The evidence supports
+neither addition to the course.

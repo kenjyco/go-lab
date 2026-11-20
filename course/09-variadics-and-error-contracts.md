@@ -6,7 +6,7 @@
 
 Bring three models from earlier chapters: slice values describe elements; multiple results initialize multiple destinations in order; interfaces retain a dynamic type and value. In particular, a nil pointer inside an interface does not make that interface nil. You should also distinguish UTF-8 byte counts from rune counts.
 
-Goals 064–070 connect those models. First, `...` connects calls to slices. Next, `any` permits different element payloads without making different slice types interchangeable. Finally, `error` gives ordinary return values a library-defined meaning. The caller must interpret that meaning; neither returning an error nor adding readable context automatically changes control flow.
+First, `...` connects calls to slices. Next, `any` permits different element payloads without making different slice types interchangeable. Finally, `error` gives ordinary return values a library-defined meaning. The caller must interpret that meaning; neither returning an error nor adding readable context automatically changes control flow.
 
 ## Replay discipline
 
@@ -14,11 +14,11 @@ All commands start at the repository root and require installed **Go 1.27 or new
 
 Predict before running. Every controlled variant below is a **disposable hypothetical edit**, applied only in a disposable copy. Change exactly the stated expression, repeat that lesson's command, inspect stdout, stderr and exit status, and rerun the unchanged baseline afterward. Do not combine variants or edit the baseline.
 
-These are finite, nonblocking `go run` programs; no external timeout is needed. They have no named test selectors. Successful observations below have exit status 0 and empty stderr, with a newline after each displayed output line. Goal 065's changed case is a compile failure with empty stdout and nonzero command status—not a vet rejection, assertion failure, panic, blocked program, or race report. Compiler diagnostic wording and source positions are not portable exact strings.
+These are finite, nonblocking `go run` programs; no external timeout is needed. They have no named test selectors. Successful observations below have exit status 0 and empty stderr, with a newline after each displayed output line. Removing the `...` from `total(s...)` causes a compile failure with empty stdout and nonzero command status—not a vet rejection, assertion failure, panic, blocked program, or race report. Compiler diagnostic wording and source positions are not portable exact strings.
 
 ## 1. A variable-length call still has a definite parameter type
 
-Read [Goal 064](../goals/064-variadic-parameter.md) and its [source](../lessons/064-variadic-parameter/main.go). This is an extract:
+Read [the variadic `total` function](../lessons/064-variadic-parameter/main.go). This is an extract:
 
 ```go
 func total(ns ...int) int {
@@ -45,7 +45,7 @@ Expected stdout is `5`. Trace the accumulator: it starts at 0, becomes 2 after t
 
 ### Expansion is a call rule, not an element conversion
 
-[Goal 065](../goals/065-slice-expansion.md) and its [source](../lessons/065-slice-expansion/main.go) use the same summing mechanism with an existing slice. Call extract:
+Read [slice expansion in `total(s...)`](../lessons/065-slice-expansion/main.go). The caller already has a slice to sum. Call extract:
 
 ```go
 	s := []int{2, 3}
@@ -66,7 +66,7 @@ It prints `5`. The trailing `...` supplies the existing slice as the variadic ar
 
 ## 2. Mixed arguments do not erase slice type identity
 
-Read [Goal 066](../goals/066-any-arguments.md) and its [source](../lessons/066-any-arguments/main.go). Function extract:
+Read [mixed arguments to `show`](../lessons/066-any-arguments/main.go). Function extract:
 
 ```go
 func show(xs ...any) {
@@ -78,7 +78,7 @@ func show(xs ...any) {
 }
 ```
 
-`any` aliases `interface{}`. Inside `show`, `xs` is `[]any`: each element is an interface value with its own dynamic type and value. For the committed call `show(2, "a")`, the first holds an `int` with value 2 and the second a `string` with value `"a"`.
+`any` aliases `interface{}`. Inside `show`, `xs` is `[]any`: each element is an interface value with its own dynamic type and value. For the baseline call `show(2, "a")`, the first holds an `int` with value 2 and the second a `string` with value `"a"`.
 
 **Predict:** one output line or two? Does receiving both values force a common concrete dynamic type?
 
@@ -102,11 +102,11 @@ true
 
 Only the second interface payload changes, now to `bool(true)`. `fmt.Println` itself accepts `a ...any`, which explains why earlier lessons could pass several mixed operands.
 
-The source also states an important **spec/type-identity boundary**: `[]int` is not assignable to `[]any`. Slice types require identical element types for identity; `int` and `any` are not identical. The fact that an individual integer can populate an interface element does not provide an implicit element-by-element conversion of an entire slice. Expanding a slice into an `...any` parameter requires a slice assignable to `[]any`, not merely elements individually acceptable to `any`. This explains the existing source's boundary; it is not an additional replayed variant or a new example program. No claim about a mandated physical interface layout is needed.
+The source also states an important **type-identity rule**: `[]int` is not assignable to `[]any`. Slice types require identical element types for identity; `int` and `any` are not identical. The fact that an individual integer can populate an interface element does not provide an implicit element-by-element conversion of an entire slice. Expanding a slice into an `...any` parameter requires a slice assignable to `[]any`, not merely elements individually acceptable to `any`. This explains the existing source's boundary; it is not an additional replayed variant or a new example program. No claim about a mandated physical interface layout is needed.
 
 ## 3. An error result is a value the caller must interpret
 
-[Goal 067](../goals/067-error-values.md) and its [source](../lessons/067-error-values/main.go) introduce `nonnegative(n int) (int, error)`. For a negative input it explicitly returns zero and `errors.New("negative input")`; otherwise it returns the input and literal `nil`.
+Read [the error from `nonnegative`](../lessons/067-error-values/main.go). The function signature is `nonnegative(n int) (int, error)`. For a negative input it explicitly returns zero and `errors.New("negative input")`; otherwise it returns the input and literal `nil`.
 
 The built-in `error` interface requires `Error() string`. That is a method requirement, not an exception mechanism. `errors.New` supplies an error with the requested text; the lesson does not depend on its concrete representation.
 
@@ -141,7 +141,7 @@ Here zero is an explicit choice of this function's failure contract. Do not gene
 
 ## 4. Library results need contracts, not guesses from messages
 
-Read [Goal 068](../goals/068-parse-library-error.md) and its [source](../lessons/068-parse-library-error/main.go). `strconv.Atoi` parses a decimal string into an `int`, like `ParseInt(s, 10, 0)`. Its two results use exactly the ordinary assignment and branching mechanism just learned.
+Read [parsing with `strconv.Atoi`](../lessons/068-parse-library-error/main.go). `strconv.Atoi` parses a decimal string into an `int`, like `ParseInt(s, 10, 0)`. Its two results use exactly the ordinary assignment and branching mechanism just learned.
 
 **Predict:** with the committed input `"2"`, does the caller print the original string or the parsed integer?
 
@@ -161,7 +161,7 @@ It then returns normally, with exit status 0. The output is the application's ch
 
 ## 5. Printing is also an operation with results
 
-Earlier call statements discarded `Println`'s results. [Goal 069](../goals/069-printing-results.md) and its [source](../lessons/069-printing-results/main.go) now interpret the first call's `(bytes written, write error)` results. Assignment extract:
+Earlier call statements discarded `Println`'s results. Read [counting bytes with `Println`](../lessons/069-printing-results/main.go). Inspect the first call’s byte count and write error. Assignment extract:
 
 ```go
 	n, err := fmt.Println("a")
@@ -195,7 +195,7 @@ The expression-statement rule permits discarding call results, explaining why pr
 
 ## 6. Context can preserve a relationship—or only text
 
-Read [Goal 070](../goals/070-wrapped-error.md) and its [source](../lessons/070-wrapped-error/main.go). Relevant extract:
+Read [matching a wrapped error with `errors.Is`](../lessons/070-wrapped-error/main.go). Relevant extract:
 
 ```go
 	sentinel := errors.New("unavailable")
@@ -221,9 +221,9 @@ The wrapper is not equal to the sentinel. But `fmt.Errorf`'s `%w` contract prese
 
 ## Comprehension checks
 
-1. **Why does removing `...` from `total(s...)` fail before execution?** The call now supplies one `[]int` where one `int` argument is required. It cannot reach the loop and fail there. See [065 source](../lessons/065-slice-expansion/main.go) and [goal](../goals/065-slice-expansion.md).
-2. **Does accepting mixed individual values imply accepting `[]int` as `[]any`?** No. Individual interface assignments and slice assignability are different rules; different element types prevent slice type identity. See [066 source](../lessons/066-any-arguments/main.go) and [goal](../goals/066-any-arguments.md).
-3. **Why does a negative input still exit successfully, and must all erroneous integer results be zero?** This caller prints and returns normally; this function explicitly chooses zero. Neither behavior follows universally from the `error` interface. See [067 source](../lessons/067-error-values/main.go) and [goal](../goals/067-error-values.md).
-4. **Why does `é` yield 3, and why does `%v` lose the sentinel match?** Printing counts UTF-8 bytes including the newline; formatting error text does not preserve a wrapping relationship. These are separate library contracts, not visual properties of the terminal text. See [069 source](../lessons/069-printing-results/main.go)/[goal](../goals/069-printing-results.md) and [070 source](../lessons/070-wrapped-error/main.go)/[goal](../goals/070-wrapped-error.md).
+1. **Why does removing `...` from `total(s...)` fail before execution?** The call now supplies one `[]int` where one `int` argument is required. It cannot reach the loop and fail there. See [slice expansion in `total(s...)`](../lessons/065-slice-expansion/main.go).
+2. **Does accepting mixed individual values imply accepting `[]int` as `[]any`?** No. Individual interface assignments and slice assignability are different rules; different element types prevent slice type identity. See [mixed arguments to `show`](../lessons/066-any-arguments/main.go).
+3. **Why does a negative input still exit successfully, and must all erroneous integer results be zero?** This caller prints and returns normally; this function explicitly chooses zero. Neither behavior follows universally from the `error` interface. See [the error from `nonnegative`](../lessons/067-error-values/main.go).
+4. **Why does `é` yield 3, and why does `%v` lose the sentinel match?** Printing counts UTF-8 bytes including the newline; formatting error text does not preserve a wrapping relationship. These are separate library contracts, not visual properties of the terminal text. See [counting bytes with `Println`](../lessons/069-printing-results/main.go) and [matching a wrapped error with `errors.Is`](../lessons/070-wrapped-error/main.go).
 
 Carry forward the distinction between receiving results and taking responsibility for them. The next chapter extends that responsibility to function evaluation, deferred work, and file ownership.

@@ -2,7 +2,9 @@
 
 The original [cancellation chapter](../../../course/17-cancellation-cleanup-and-ready-sets.md) uses a closed `Done` channel to observe a signal and treats worker completion as a separate event. Here there are no workers. The test asks what a *child context* reports when the parent was already canceled or its deadline has passed.
 
-[11-core-context-chain specification](../11-core-context-chain/README.md) · [Implementation](../11-core-context-chain/contract.go) · [Test and expectations](../11-core-context-chain/contract_test.go)
+[Parent context factories](../11-core-context-chain/contract.go) · [`TestContextChain`](../11-core-context-chain/contract_test.go)
+
+The test creates the child, owns both cancel functions, and waits for both signals:
 
 ```go
 	factory := canceledParent

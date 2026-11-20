@@ -2,7 +2,7 @@
 
 The original [method-set examples](../../../course/08-defined-types-methods-and-interfaces.md) show why a pointer receiver matters at an interface assignment. What happens when the method is declared on an embedded field and the assignment uses the *outer* struct?
 
-[09-core-promotion specification](../09-core-promotion/README.md) · [Implementation](../09-core-promotion/contract.go) · [Test and expectations](../09-core-promotion/contract_test.go)
+[Embedded counter types](../09-core-promotion/contract.go) · [`TestPromotedMethods`](../09-core-promotion/contract_test.go)
 
 ```go
 type ValueOuter struct {

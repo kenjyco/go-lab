@@ -6,7 +6,7 @@
 
 Before continuing, you should be able to trace assignment into a parameter, copying an integer struct field, and copying a pointer without copying its target. The previous chapter's central distinction still applies: replacing a local value differs from changing storage reached through that value. Also recall that an untyped constant can initialize a typed variable when its value is representable, whereas converting an already typed value is a separate operation.
 
-Goals 057–063 add three questions to that model:
+Methods and interfaces add three questions to that model:
 
 - **Identity:** is this another name for a type, or a distinct type?
 - **Behavior:** which methods belong to the type of this value?
@@ -24,7 +24,7 @@ All seven programs are finite and nonblocking; no external timeout is needed. Th
 
 ## 1. Naming a type is not always creating a type
 
-Read [Goal 057](../goals/057-defined-type-alias.md) and its [source](../lessons/057-defined-type-alias/main.go). The declaration is this extract:
+Read [a type alias](../lessons/057-defined-type-alias/main.go). The declaration is this extract:
 
 ```go
 type Count = int
@@ -62,7 +62,7 @@ This is a type-identity boundary, not a storage-sharing boundary. No method or p
 
 ### A value receiver changes its local copy
 
-Read [Goal 058](../goals/058-value-receiver.md) and its [source](../lessons/058-value-receiver/main.go). This separate program defines `Count` as a struct with integer field `N`. Its method body is the following extract:
+Read [the value-receiver `Inc` method](../lessons/058-value-receiver/main.go). This separate program defines `Count` as a struct with integer field `N`. Its method body is the following extract:
 
 ```go
 func (c Count) Inc() Count {
@@ -99,7 +99,7 @@ A value receiver is not a promise of immutability. This example has an integer f
 
 ### A pointer receiver reaches the original target
 
-Now read [Goal 059](../goals/059-pointer-receiver.md) and its [source](../lessons/059-pointer-receiver/main.go). Method declaration extract:
+Now read [the pointer-receiver `Inc` method](../lessons/059-pointer-receiver/main.go). Method declaration extract:
 
 ```go
 func (c *Count) Inc() { c.N++ }
@@ -115,11 +115,11 @@ GOTOOLCHAIN=local go run ./lessons/059-pointer-receiver/main.go
 
 It prints `3`. The pointer value is copied into the receiver, but that copy still designates the caller's `Count`. The field write reaches that target. **Disposable hypothetical edit:** change only the initial field from 2 to 5; stdout becomes `6`.
 
-Compare the two lessons without pretending they are the same program with one edited receiver. Goal 058 increments a struct copy and returns it. Goal 059 receives an explicit pointer, mutates its target, and returns no result. Neither example establishes nil-pointer behavior or a general performance advantage for one receiver style.
+Compare the two lessons without pretending they are the same program with one edited receiver. The value-receiver method increments a struct copy and returns it. The pointer-receiver method receives an explicit pointer, mutates its target, and returns no result. Neither example establishes nil-pointer behavior or a general performance advantage for one receiver style.
 
 ## 3. Method sets answer interface assignment questions
 
-[Goal 060](../goals/060-interface-method-set.md) and its [source](../lessons/060-interface-method-set/main.go) introduce a one-method interface. The relevant extract is:
+Inspect [the `interface{ Inc() }` assignment](../lessons/060-interface-method-set/main.go). The relevant extract is:
 
 ```go
 	var i interface{ Inc() } = &c
@@ -142,7 +142,7 @@ It prints `3`. The interface contains a pointer to the original struct, and the 
 
 ### Why a direct call can still work
 
-[Goal 061](../goals/061-addressable-method-call.md) and its [source](../lessons/061-addressable-method-call/main.go) deliberately contrast that rejection with a direct call on a variable. The baseline uses `c.Inc()` even though `Inc` has a pointer receiver.
+Compare the assignment above with [the addressable `c.Inc()` call](../lessons/061-addressable-method-call/main.go). The receiver is now an addressable variable. The baseline uses `c.Inc()` even though `Inc` has a pointer receiver.
 
 **Predict:** will this fail for the same reason as assigning `c` to the preceding interface?
 
@@ -165,7 +165,7 @@ Call convenience does not add a method to `Count`'s method set. Do not generaliz
 
 ## 4. An interface is not automatically a live view
 
-Read [Goal 062](../goals/062-interface-payload.md) and its [source](../lessons/062-interface-payload/main.go). Here `Value` has a value receiver:
+Read [`Value` through an interface](../lessons/062-interface-payload/main.go). Here `Value` has a value receiver:
 
 ```go
 func (c Count) Value() int { return c.N }
@@ -202,7 +202,7 @@ Both runs obey copying. What differs is **which value** was copied: a struct con
 
 ## 5. Nil pointer payload versus nil interface
 
-Finally, read [Goal 063](../goals/063-typed-nil-interface.md) and its [source](../lessons/063-typed-nil-interface/main.go). `*T` supplies the required method. The observation is this extract:
+Finally, read [the typed-nil `*T` payload](../lessons/063-typed-nil-interface/main.go). `*T` supplies the required method. The observation is this extract:
 
 ```go
 	var p *T
@@ -230,9 +230,9 @@ No method invocation is needed as a nil test. These comparisons do not establish
 
 ## Comprehension checks
 
-1. **Why does removing `=` reject the assignment of `c`, but not the initialization from `2`?** The initializer is an untyped representable constant; `c` is a typed variable of the new distinct type. Equal numeric contents do not erase type identity. See [057 source](../lessons/057-defined-type-alias/main.go) and [goal](../goals/057-defined-type-alias.md).
-2. **Does successful `c.Inc()` prove that `Count` satisfies `interface{ Inc() }`?** No. An addressable variable permits implicit address-taking for that call. The interface checks method sets, and this pointer-receiver method belongs to `*Count`. See [060 source](../lessons/060-interface-method-set/main.go)/[goal](../goals/060-interface-method-set.md) and [061 source](../lessons/061-addressable-method-call/main.go)/[goal](../goals/061-addressable-method-call.md).
-3. **Why can the same value-receiver method return 2 in one interface run and 9 in the other?** One interface stores a struct copy; the other stores a pointer to a subsequently updated struct. Receiver copying occurs at the call and does not undo the pointer's sharing. See [062 source](../lessons/062-interface-payload/main.go) and [goal](../goals/062-interface-payload.md).
-4. **What does `i != nil` establish in the typed-nil lesson?** That the interface is not the nil interface—not that its dynamic pointer is non-nil. No method call or panic occurs in the experiment. See [063 source](../lessons/063-typed-nil-interface/main.go) and [goal](../goals/063-typed-nil-interface.md).
+1. **Why does removing `=` reject the assignment of `c`, but not the initialization from `2`?** The initializer is an untyped representable constant; `c` is a typed variable of the new distinct type. Equal numeric contents do not erase type identity. See [a type alias](../lessons/057-defined-type-alias/main.go).
+2. **Does successful `c.Inc()` prove that `Count` satisfies `interface{ Inc() }`?** No. An addressable variable permits implicit address-taking for that call. The interface checks method sets, and this pointer-receiver method belongs to `*Count`. See [the `interface{ Inc() }` assignment](../lessons/060-interface-method-set/main.go) and [the addressable `c.Inc()` call](../lessons/061-addressable-method-call/main.go).
+3. **Why can the same value-receiver method return 2 in one interface run and 9 in the other?** One interface stores a struct copy; the other stores a pointer to a subsequently updated struct. Receiver copying occurs at the call and does not undo the pointer's sharing. See [`Value` through an interface](../lessons/062-interface-payload/main.go).
+4. **What does `i != nil` establish in the typed-nil lesson?** That the interface is not the nil interface—not that its dynamic pointer is non-nil. No method call or panic occurs in the experiment. See [the typed-nil `*T` payload](../lessons/063-typed-nil-interface/main.go).
 
 Carry forward the sequence: identify the type, check its methods, then trace the copied payload. The next chapter applies these distinctions to variadic arguments and error contracts.

@@ -6,15 +6,15 @@
 
 You should be comfortable following a function call, reading an import of `fmt`, and distinguishing a declaration from a call. The previous chapter traced execution and resource ownership within small programs. Here we change the organizational boundary: **which declarations belong to the program being built, where does an import lead, and which declarations may a caller use?**
 
-Goals 077–079 deliberately keep the computation constant: double 2 and print 4. That lets us study organization without confusing a changed arithmetic result with a changed build boundary. We will separate five things often collapsed into “the package”: selected source files, their package declarations, the root module path, a package's import path, and an exported identifier.
+These three programs keep the computation constant: double 2 and print 4. That lets us study organization without confusing a changed arithmetic result with a changed build boundary. We will separate five things often collapsed into “the package”: selected source files, their package declarations, the root module path, a package's import path, and an exported identifier.
 
-The route follows [Goal 077](../goals/077-package-files.md) and its [main](../lessons/077-package-files/main.go)/[helper](../lessons/077-package-files/helper.go), then [Goal 078](../goals/078-local-module.md) and its [caller](../lessons/078-local-module/main.go)/[calc package](../lessons/078-local-module/calc/calc.go), and finally [Goal 079](../goals/079-exported-operation.md) and its [caller](../lessons/079-exported-operation/main.go)/[calc package](../lessons/079-exported-operation/calc/calc.go).
+Start by building [the caller](../lessons/077-package-files/main.go) and [its helper](../lessons/077-package-files/helper.go) together. Then follow [an import](../lessons/078-local-module/main.go) into [package `calc`](../lessons/078-local-module/calc/calc.go). Finally compare [a call across a package boundary](../lessons/079-exported-operation/main.go) with [the unexported helper inside `calc`](../lessons/079-exported-operation/calc/calc.go).
 
 ## Replay setup and evidence boundaries
 
 Start every command at the **repository root**, including commands in disposable copies. Use installed **Go 1.27 or newer**, consistent with the existing root [go.mod](../go.mod). `GOTOOLCHAIN=local` selects the installed toolchain rather than an automatic download. Environment prefixes below use POSIX shell notation; other shells require their own syntax for setting the same variables.
 
-For the module lessons, `GOWORK=off` excludes an enclosing workspace, while `GOPROXY=off` and `GOSUMDB=off` keep these commands from relying on module downloads or checksum-service access. These examples need no external dependencies. Do not create another module or install anything: Goal 078's module setup is already present in this repository.
+For the module lessons, `GOWORK=off` excludes an enclosing workspace, while `GOPROXY=off` and `GOSUMDB=off` keep these commands from relying on module downloads or checksum-service access. These examples need no external dependencies. Do not create another module or install anything: the root module already contains both packages.
 
 Predict before running. Keep the baseline unchanged. Every controlled variant belongs in a **disposable copy**; apply only the stated change, run the stated command, inspect stdout, stderr, and exit status directly, and then rerun the unchanged baseline. Do not combine variants or conceal a failing command behind a successful pipeline.
 
@@ -22,7 +22,7 @@ These are finite, nonblocking `go run` programs: no external timeout or test sel
 
 ## 1. Selecting files determines which declarations are available
 
-Open [Goal 077](../goals/077-package-files.md), [main.go](../lessons/077-package-files/main.go), and [helper.go](../lessons/077-package-files/helper.go). Both files declare `package main`. The caller contains this extract:
+Open [main.go](../lessons/077-package-files/main.go) and [helper.go](../lessons/077-package-files/helper.go). Both files declare `package main`. The caller contains this extract:
 
 ```go
 	fmt.Println(double(2))
@@ -62,11 +62,11 @@ GOTOOLCHAIN=local go run ./lessons/077-package-files/main.go
 
 The result is a **compile failure**, nonzero exit, and no program stdout. The relevant diagnostic reports `double` as undefined. The file still exists on disk; the explicit-file command did not select it. Nothing reached the call to `fmt.Println`.
 
-This distinction matters when debugging: “the function exists in this directory” is weaker than “the function's declaration is in this build.” The controlled command changes only the selected set, so it does not test arithmetic, visibility across packages, or module resolution. Rerunning the two-file baseline restores the successful result without repairing any source. That is precisely the boundary established by [077's specification](../goals/077-package-files.md) and [its helper declaration](../lessons/077-package-files/helper.go).
+This distinction matters when debugging: “the function exists in this directory” is weaker than “the function's declaration is in this build.” The controlled command changes only the selected set, so it does not test arithmetic, visibility across packages, or module resolution. Rerunning the two-file baseline restores the successful result without repairing any source. That is precisely why the build needs [its helper declaration](../lessons/077-package-files/helper.go).
 
 ## 2. A module path locates a package; a package name qualifies its declarations
 
-[Goal 078](../goals/078-local-module.md) moves from two files in one package to two packages in one module. Inspect the existing [go.mod](../go.mod):
+The local import moves from two files in one package to two packages in one module. Inspect the existing [go.mod](../go.mod):
 
 ```text
 module example.com/go-lab
@@ -95,7 +95,7 @@ The imported [calc.go](../lessons/078-local-module/calc/calc.go) declares `packa
 
 Keep two questions separate. **Where is the package?** The import path, interpreted using the module, answers that. **What name does this source use to qualify its exported declarations?** Here the imported package's declaration supplies `calc`. The final path component and package name happen to match; their roles remain different.
 
-**Predict:** does the following command explicitly list every file, as 077 did?
+**Predict:** does the following command explicitly list every file, as the two-file build did?
 
 ```sh
 GOTOOLCHAIN=local GOWORK=off GOPROXY=off GOSUMDB=off go run ./lessons/078-local-module
@@ -107,21 +107,21 @@ It does not: this is a **package-oriented directory command**. The tool selects 
 4
 ```
 
-The worked trace now has an extra build step. The directory identifies the executable package. Its import identifies another package under the root module. That package provides `Double`; the caller invokes it with 2, and `Double` returns `2 * n`, producing 4. Unlike 077, the helper is reached through an import and a qualified name, not by adding its file to the caller's explicit file list.
+The worked trace now has an extra build step. The directory identifies the executable package. Its import identifies another package under the root module. That package provides `Double`; the caller invokes it with 2, and `Double` returns `2 * n`, producing 4. Here the caller reaches `Double` through an import and a qualified name.
 
 ### Controlled change: keep the files, break the import identity
 
-In a disposable copy, make this **disposable hypothetical edit** to [078's caller](../lessons/078-local-module/main.go): change only the import's module prefix from `example.com/go-lab` to `example.com/not-this-lab`. Leave the suffix `/lessons/078-local-module/calc`, the package declaration, and the call unchanged. Repeat the exact 078 baseline command above.
+In a disposable copy, make this **disposable hypothetical edit** to [the importing program](../lessons/078-local-module/main.go): change only the import's module prefix from `example.com/go-lab` to `example.com/not-this-lab`. Leave the suffix `/lessons/078-local-module/calc`, the package declaration, and the call unchanged. Repeat the same package command above.
 
 **Predict:** does having a nearby `calc` directory compensate for the wrong prefix?
 
 No. Package resolution fails with nonzero exit and no successful program output. The relevant diagnostic says that no required module provides the changed import path. This is an import-resolution/build failure, not an execution-time failure in `Double`. The root module still identifies itself as `example.com/go-lab`; the altered import no longer names that local package through this module.
 
-Do not follow a diagnostic suggestion to add a dependency. [Goal 078](../goals/078-local-module.md) intentionally changes only import identity and disables downloads; installing something would defeat the experiment. The unchanged baseline succeeding again demonstrates that neither the local implementation nor the root module needed repair.
+Do not follow a diagnostic suggestion to add a dependency. The variation changes only import identity and disables downloads; installing something would defeat the experiment. The unchanged baseline succeeding again demonstrates that neither the local implementation nor the root module needed repair.
 
 ## 3. Finding the package does not grant access to every name
 
-[Goal 079](../goals/079-exported-operation.md) reuses the same root module but imports its own [calc package](../lessons/079-exported-operation/calc/calc.go). This package exposes one operation and keeps its helper unexported. Function extracts:
+The export example reuses the same root module but imports its own [calc package](../lessons/079-exported-operation/calc/calc.go). This package exposes one operation and keeps its helper unexported. Function extracts:
 
 ```go
 func Double(n int) int {
@@ -151,20 +151,20 @@ Expected stdout:
 
 Trace the boundary crossings: `main` calls exported `calc.Double`; execution inside `calc` calls its own `double`; that helper returns 4; the result returns through `Double` to `main`, which prints it. The external caller need not have direct access to every implementation step used by the exported operation.
 
-For the controlled variant, make one **disposable hypothetical edit** in the caller: change only `calc.Double(2)` to `calc.double(2)`. Keep both declarations and the import unchanged. Repeat the exact 079 baseline command.
+For the controlled variant, make one **disposable hypothetical edit** in the caller: change only `calc.Double(2)` to `calc.double(2)`. Keep both declarations and the import unchanged. Repeat the same package command.
 
-**Predict:** is this the same cause as 077's missing helper?
+**Predict:** is this the same cause as omitting `helper.go` from the build?
 
-No. This variant produces a **compile failure**, nonzero exit, and no program stdout because `double` is not exported by package `calc`. The helper exists in the imported package; access from the caller is prohibited. In 077, `double` was absent from the selected compilation unit. In 079, it is present behind another package's visibility boundary. The identical lowercase spelling does not imply an identical failure mechanism.
+No. This variant produces a **compile failure**, nonzero exit, and no program stdout because `double` is not exported by package `calc`. The helper exists in the imported package; access from the caller is prohibited. In the one-file build, `double` was absent from the selected compilation unit. In the imported package, it is present behind another package's visibility boundary. The identical lowercase spelling does not imply an identical failure mechanism.
 
-This experiment establishes an access rule, not a claim that lowercase functions cannot execute. The baseline executes precisely that helper through `Double`. Nor does exporting an operation prove anything about API stability, thread safety, or resource ownership; those require separate contracts. Here the small surface merely lets callers use an operation without directly naming its helper, as shown by [079's source](../lessons/079-exported-operation/calc/calc.go) and [specification](../goals/079-exported-operation.md).
+This experiment establishes an access rule, not a claim that lowercase functions cannot execute. The baseline executes precisely that helper through `Double`. Nor does exporting an operation prove anything about API stability, thread safety, or resource ownership; those require separate contracts. Here the small surface merely lets callers use an operation without directly naming its helper, as shown by [the `calc` implementation](../lessons/079-exported-operation/calc/calc.go).
 
 ## Comprehension checks
 
-1. **Why does 077's one-file command fail even beside `helper.go`?** The explicit-file command selects only the named file. The required declaration is therefore absent, despite being on disk. Compare [077 main](../lessons/077-package-files/main.go), [helper](../lessons/077-package-files/helper.go), and [goal](../goals/077-package-files.md). Source existence and build inclusion are different facts.
-2. **What supplies the two parts of `calc.Double` in 078?** The imported package declares the name `calc`, which supplies the ordinary import qualifier; that package declares exported function `Double`. The full import path locates the package but is not written as the expression qualifier. Check [caller](../lessons/078-local-module/main.go), [package](../lessons/078-local-module/calc/calc.go), and [Goal 078](../goals/078-local-module.md).
-3. **Why not change `go.mod` when the wrong-prefix variant fails?** That would introduce a second change and stop testing whether the original module resolves the altered import. The existing [module](../go.mod), [caller](../lessons/078-local-module/main.go), and [078 specification](../goals/078-local-module.md) already agree in the baseline. Only the disposable import is intentionally wrong.
-4. **Can the 079 caller invoke `double` because both packages share a module?** No. The export boundary is a package boundary, not a module-wide permission. The [calc implementation](../lessons/079-exported-operation/calc/calc.go) may call its own helper, while the [caller](../lessons/079-exported-operation/main.go) must use `Double`; [Goal 079](../goals/079-exported-operation.md) isolates that distinction.
+1. **Why does the one-file command fail even beside `helper.go`?** The explicit-file command selects only the named file. The required declaration is therefore absent, despite being on disk. Compare [`main.go`](../lessons/077-package-files/main.go) and [`helper.go`](../lessons/077-package-files/helper.go). Source existence and build inclusion are different facts.
+2. **What supplies the two parts of `calc.Double` in the importing package?** The imported package declares the name `calc`, which supplies the ordinary import qualifier; that package declares exported function `Double`. The full import path locates the package but is not written as the expression qualifier. Check the [caller](../lessons/078-local-module/main.go) and the imported [package](../lessons/078-local-module/calc/calc.go).
+3. **Why not change `go.mod` when the wrong-prefix variant fails?** That would introduce a second change and stop testing whether the original module resolves the altered import. The existing [module](../go.mod) and [caller](../lessons/078-local-module/main.go) already agree in the baseline. Only the disposable import is intentionally wrong.
+4. **Can the importing package invoke `double` because both packages share a module?** No. The export boundary is a package boundary, not a module-wide permission. The [calc implementation](../lessons/079-exported-operation/calc/calc.go) may call its own helper, while the [caller](../lessons/079-exported-operation/main.go) must use `Double`.
 
 ## Carry the distinctions forward
 

@@ -1,9 +1,8 @@
 # Run the Go course
 
-This guide helps you set up a host, open the repository, and verify the
-accepted Goals 001–106 and [17-chapter course](course/README.md).
-[Goals 107–108](course/README.md#when-not-to-build-an-abstraction) remain
-conditional and unimplemented; their reserved commands are not runnable lessons.
+For the [17-chapter Go course](course/README.md), choose a host setup below,
+then [open the repository and run the first program](#open-the-repository-and-run-the-first-program).
+Follow the calculation in [Chapter 01](course/01-reading-go-expressions.md).
 
 ## What the evidence means
 
@@ -90,10 +89,8 @@ PATH is not the Linux toolchain.
 
 ## Open the repository and run the first program
 
-Obtain the repository from its actual distribution location when published,
-or use the local copy already provided to you. This repository has no
-configured remote; there is no assumed GitHub URL. Open a terminal in the
-learner repository root: the directory containing `go.mod`, `README.md`,
+Use the complete local source folder provided to you. Open a terminal in the
+repository root, the directory containing `go.mod`, `README.md`,
 `lessons/`, and `course/`. If your provided folder is named `go-lab`, enter
 that folder rather than its parent.
 
@@ -143,7 +140,7 @@ Go command. Do not paste POSIX prefixes or PowerShell assignments into cmd.
 ## Run tests that actually check behavior
 
 An explicit filename selects that file. A package path selects the package's
-files, so it matters when a lesson spans several files. Follow each goal's
+files, so it matters when a lesson spans several files. Follow each chapter's
 exact invocation. `go run` does not run `_test.go` files. Some `main`
 functions are silent, and a successful benchmark is not a stdout assertion.
 
@@ -164,19 +161,19 @@ markers. Elapsed times vary. An unmatched `-run` selector can exit `0`
 without running your intended test; a package summary alone is insufficient.
 `-count=1` avoids cached successful test results.
 
-The [Goal 083 test](lessons/083-first-match-search/main_test.go) checks
+The [first-match search test](lessons/083-first-match-search/main_test.go) checks
 first-match and boundary cases. The
-[Goal 105 test](lessons/105-cancel-owned-resource/main_test.go) checks
+[canceled-resource test](lessons/105-cancel-owned-resource/main_test.go) checks
 acquisition, receipt, closure, and cleanup. It opens
 [fixture.txt](lessons/105-cancel-owned-resource/fixture.txt) relative to the
 package directory. `go test` runs the test binary in that directory, even
-when you invoke the package from the module root. Running Goal 105's
+when you invoke the package from the module root. Running the resource example's
 silent `main` from the root does not make that fixture lookup equivalent
 or assert its result. The [Go command reference](https://pkg.go.dev/cmd/go)
 documents test working directories, selection, and caching.
 
 These focused checks are not a comprehensive whole-course test suite.
-Use the [course index](course/README.md) and individual goal commands to
+Use the [course index](course/README.md) and the commands in each chapter to
 observe each lesson's stated behavior.
 
 ## Verify race instrumentation before advanced exercises
@@ -232,9 +229,9 @@ capture its exit status and diagnostic, then recheck the unchanged baseline.
 | Bounded blocking | The specified operation cannot proceed; require the expected blocked stack and termination reason. |
 | Race diagnosis | Instrumented execution reported conflicting accesses; an unexpected numeric result is not the oracle. |
 
-For [Goal 094](goals/094-bounded-blocking.md), removing only `go` from the
+For the [bounded rendezvous](lessons/094-bounded-blocking/main.go), removing only `go` from the
 worker invocation makes the synchronous unbuffered send block before its
-matching receive. In the disposable checkout root, use its named test:
+matching receive. In the disposable checkout root, use [`TestRendezvous`](lessons/094-bounded-blocking/main_test.go):
 
 ```sh
 GOTOOLCHAIN=local go test -v -count=1 -timeout=2s -run '^TestRendezvous$' ./lessons/094-bounded-blocking
@@ -242,22 +239,22 @@ GOTOOLCHAIN=local go test -v -count=1 -timeout=2s -run '^TestRendezvous$' ./less
 
 The unchanged baseline passes. The prescribed variation must fail with
 timeout/blocked-send evidence (or a deadlock report establishing the same
-cause). `-timeout=2s` bounds test execution, not compilation. The goal
+cause). `-timeout=2s` bounds test execution, not compilation. The [blocked-rendezvous exercise](course/14-channels-goroutines-and-joins.md#6-a-blocked-rendezvous-is-a-reachability-problem)
 allows a separate 60-second command/build bound if needed; reaching that
 outer bound does not demonstrate the intended blocking behavior. Never
 launch the blocking variation with an unbounded `go run`.
 
-For [Goal 102](goals/102-race-negative.md), remove only the increment's
+For the [shared-counter experiment](lessons/102-race-negative/main.go), remove only the increment's
 mutex guards in a disposable copy, retaining the launch/join protocol.
-After the race smoke check succeeds, run from that copy's root:
+After the race smoke check succeeds, run [`TestCounterRace`](lessons/102-race-negative/main_test.go) from that copy's root:
 
 ```sh
 GOTOOLCHAIN=local go test -race -v -count=1 -timeout=10s -run '^TestCounterRace$' ./lessons/102-race-negative
 ```
 
 The guarded baseline passes; the changed case needs a real conflicting-access
-race report and nonzero exit. No final count is promised. Start with one
-bounded attempt. If silent, inspect instrumentation and accesses; permit
+race report and nonzero exit. No final count is promised. Follow the [race diagnostic procedure](course/16-mutexes-races-and-the-detector.md#3-remove-precisely-the-guard-not-the-experiments-meaning).
+Start with one bounded attempt. If silent, inspect instrumentation and accesses; permit
 at most two additional bounded diagnostic runs, then record that the race
 was not demonstrated. Do not retry indefinitely or accept silence as proof.
 
@@ -268,11 +265,11 @@ was not demonstrated. Do not retry indefinitely or accept silence as proof.
 | `go` not found | Inspect executable resolution → missing installation/PATH entry → follow your selected installer's instructions and reopen the terminal. |
 | Wrong version or toolchain fetch | Use `GOTOOLCHAIN=local` with `go version` → old selected compiler or automatic selection → choose a compatible installed version; do not lower `go.mod`. |
 | Missing/wrong module | Inspect the working directory and `go env GOMOD` → wrong folder → enter this copy's root; do not create a replacement module. |
-| Undefined helper or unexpected files | Compare explicit filenames with the goal's package command → wrong file set → use the exact documented invocation. |
+| Undefined helper or unexpected files | Compare explicit filenames with the chapter's package command → wrong file set → use the exact documented invocation. |
 | No named `RUN` marker | Compare the selector with the test name → unmatched test or wrong package → correct the selector and rerun with `-v -count=1`. |
 | Fixture acquisition failed | Check `fixture.txt` and test working directory → incomplete copy or incorrect invocation → restore the original fixture from your provided copy and use the package test. |
 | `-race` unsupported or compiler error | Inspect target, CGO and CC → unsupported target, disabled CGO or incompatible compiler → resolve that prerequisite before proceeding; an uninstrumented pass is not a substitute. |
-| Compile/vet/panic/block/race failure | Compare the diagnostic with the goal's expected category → intended variation or unrelated failure → preserve evidence and return to the clean baseline; investigate unexpected causes. |
+| Compile/vet/panic/block/race failure | Compare the diagnostic with the chapter's expected category → intended variation or unrelated failure → preserve evidence and return to the clean baseline; investigate unexpected causes. |
 | Apparently stale results | Check for cached test output → test caching → use `-count=1`; do not clear all caches. |
 
 Avoid broad permission changes, destructive repository resets, or disabling
@@ -287,7 +284,8 @@ Official Go and package-maintainer pages linked above were checked on
 **2026-11-17**. They describe platform/tool behavior, while the locally
 executed label describes this project's representative replays. Instructions
 and package versions can change. For version-matched local documentation,
-use `go help test`, `go help testflag`, `go env GOROOT`, and the
-[reference map](.context/README.md). The
+run `go env GOROOT` and look under that directory for `doc/go_spec.html`
+and `doc/go_mem.html`. Use `go doc fmt.Println` to inspect a library contract
+and `go help test` or `go help testflag` for command behavior. The
 [module reference](https://go.dev/ref/mod#go-mod-file-go) explains why the
 `go` directive is a minimum requirement.

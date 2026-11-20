@@ -4,7 +4,7 @@
 
 ## Prerequisites and the central question
 
-You should be comfortable with variables versus their values, short declarations, receiving two function results, and tracing a finite loop. The previous chapter supplies those tools. Here, Goals 030–034 use them to answer a deceptively simple question: **what unit does a string operation measure?**
+You should be comfortable with variables versus their values, short declarations, receiving two function results, and tracing a finite loop. The previous chapter supplies those tools. Use them to ask: **what unit does a string operation measure?**
 
 The answer is not always “characters.” We will separate three things: stored bytes, Unicode code points decoded from UTF-8, and the characters a reader perceives. The examples establish the first two; they do not implement a general algorithm for the third.
 
@@ -18,7 +18,7 @@ These programs are finite and nonblocking, so they need no external timeout. All
 
 ## 1. Start with storage: length and indexing count bytes
 
-Read [Goal 030](../goals/030-string-bytes.md) alongside its [source](../lessons/030-string-bytes/main.go). Extract:
+Read [byte indexing](../lessons/030-string-bytes/main.go). Extract:
 
 ```go
 	s := "A"
@@ -49,11 +49,11 @@ Expected changed stdout:
 
 The literal `"é"` supplies a two-byte UTF-8 encoding. Indexing still reads exactly one byte, now 195. It does not decode the whole encoding. The changed length and changed byte value follow the same language rules as the baseline; no special non-ASCII indexing rule has been activated.
 
-Keep the units attached to the numbers: **2 bytes**, **first byte 195**. Neither number is the Unicode code point of é. The [Goal 030 source](../lessons/030-string-bytes/main.go) deliberately keeps index zero in bounds for both inputs; its [specification](../goals/030-string-bytes.md) is not an out-of-bounds experiment. The permitted byte positions run from zero through `len(s)-1`.
+Keep the units attached to the numbers: **2 bytes**, **first byte 195**. Neither number is the Unicode code point of é. The [byte-indexing program](../lessons/030-string-bytes/main.go) deliberately keeps index zero in bounds for both inputs. The permitted byte positions run from zero through `len(s)-1`.
 
 ## 2. Reading an element does not make it assignable
 
-[Goal 031](../goals/031-immutable-string.md) and its [source](../lessons/031-immutable-string/main.go) isolate a different boundary. Extract:
+Read [string immutability](../lessons/031-immutable-string/main.go). Extract:
 
 ```go
 	s := "A"
@@ -76,13 +76,13 @@ Now ask a separate question: because this expression can read a byte, can it als
 
 The result is a **compile failure**, not a different printed number. Stdout is empty; `go run` exits nonzero (observed as 1), and the compiler diagnostic explains that assignment to `s[0]` is not allowed. Diagnostic paths and line numbers are not portable expected strings.
 
-The mechanism is immutability: string contents cannot be changed after creation, and a string index expression is not an assignable destination. This differs from replacing the value held by the variable `s`. A variable may receive another string value without modifying the bytes of its previous value. That variable/value distinction is the same one used earlier for ordinary assignment; [Goal 031](../goals/031-immutable-string.md) and the [source comments](../lessons/031-immutable-string/main.go) make it explicit here.
+The mechanism is immutability: string contents cannot be changed after creation, and a string index expression is not an assignable destination. This differs from replacing the value held by the variable `s`. A variable may receive another string value without modifying the bytes of its previous value. That variable/value distinction is the same one used earlier for ordinary assignment; the [source comments](../lessons/031-immutable-string/main.go) make it explicit here.
 
-Do not classify this as a panic: execution never reaches `main`. It is also not vet rejection or a test assertion failure, and no blocking or race is involved. Converting strings to mutable byte slices is outside this goal; the lesson is the boundary itself, not a workaround.
+Do not classify this as a panic: execution never reaches `main`. It is also not vet rejection or a test assertion failure, and no blocking or race is involved. Converting strings to mutable byte slices is outside this example; the lesson is the boundary itself, not a workaround.
 
 ## 3. Decode text to count code points, not storage units
 
-[Goal 032](../goals/032-byte-rune-counts.md) and its [source](../lessons/032-byte-rune-counts/main.go) introduce the standard-library operation `utf8.RuneCountInString`. Extract:
+Compare byte and rune counts in [counting runes](../lessons/032-byte-rune-counts/main.go). The library operation is `utf8.RuneCountInString`. Extract:
 
 ```go
 	s := "go"
@@ -113,18 +113,18 @@ Each of these two ASCII letters has a one-byte UTF-8 encoding. Equal counts are 
 
 This contrast holds byte length constant while changing rune count. UTF-8 is variable-width: two bytes can encode two code points in `"go"`, or one code point in `"é"`. The language’s `len` operation measures storage length; the library’s rune-counting operation interprets that storage as UTF-8. Choosing between them is a question about the required unit, not about one being a more accurate version of the other.
 
-Two limitations matter. First, arbitrary strings need not contain valid UTF-8. `RuneCountInString` treats erroneous or short encodings as single runes of width one byte; a returned count is not proof of valid text. Second, rune count is not a general count of user-perceived characters. [Goal 032](../goals/032-byte-rune-counts.md) and its [source](../lessons/032-byte-rune-counts/main.go) explicitly warn against that inference. Grapheme handling is outside this chapter: these replays establish byte and rune behavior, not a complete text-processing model.
+Two limitations matter. First, arbitrary strings need not contain valid UTF-8. `RuneCountInString` treats erroneous or short encodings as single runes of width one byte; a returned count is not proof of valid text. Second, rune count is not a general count of user-perceived characters. See `go doc unicode/utf8.RuneCountInString` for the counting contract. Grapheme handling is outside this chapter: these replays establish byte and rune behavior, not a complete text-processing model.
 
 ## 4. One decoding step returns a value and a distance
 
-[Goal 033](../goals/033-decode-first-rune.md) and its [source](../lessons/033-decode-first-rune/main.go) expose one decoding step. Extract:
+Trace [the first decoding step](../lessons/033-decode-first-rune/main.go). Extract:
 
 ```go
 	r, width := utf8.DecodeRuneInString("éA")
 	fmt.Println(r, width)
 ```
 
-Use the previous chapter’s positional-results model: the first result initializes `r`; the second initializes `width`. **Predict:** Does width describe the whole string, and does `r` equal the first indexed byte from Goal 030?
+Use the previous chapter’s positional-results model: the first result initializes `r`; the second initializes `width`. **Predict:** Does width describe the whole string, and does `r` equal the first byte `s[0]`?
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/033-decode-first-rune/main.go
@@ -153,11 +153,11 @@ The following A is not decoded by this call. Width is the distance occupied by t
 
 The same two letters remain, but the first is now A. Only that first code point determines this call’s results: code point 65, consuming one byte. This controlled change shows why total string length cannot determine the first decoding width.
 
-The library boundary documented by [Goal 033](../goals/033-decode-first-rune.md) and its [source](../lessons/033-decode-first-rune/main.go) is also important: an invalid leading encoding returns `RuneError` with width 1; empty input returns `RuneError` with width 0. These are documented boundary cases, not additional experiments here. Neither should be confused with the successful non-empty decodings above. Width is part of the result contract, not disposable decoration.
+The contract in `go doc unicode/utf8.DecodeRuneInString` specifies `RuneError` with width 1 for an invalid leading encoding and `RuneError` with width 0 for empty input. These are documented boundary cases, not additional experiments here. Neither should be confused with the successful non-empty decodings above. Width is part of the result contract, not disposable decoration.
 
 ## 5. String range combines decoded values with byte positions
 
-[Goal 034](../goals/034-string-range.md) and its [source](../lessons/034-string-range/main.go) let the loop produce successive decoded values. Extract:
+Follow [the byte positions produced by range](../lessons/034-string-range/main.go). Extract:
 
 ```go
 	for i, r := range "éA" {
@@ -196,13 +196,13 @@ The last column explains the next position; it is not an extra result supplied b
 1 233
 ```
 
-A occupies one byte, so é now starts at byte one. The number of iterations stays two, while the second byte offset changes. As [Goal 034](../goals/034-string-range.md) and its [source](../lessons/034-string-range/main.go) establish, `i` is neither a rune ordinal nor a promise of consecutive integers. This goal confines the experiment to valid input; no invalid-input range variant is needed.
+A occupies one byte, so é now starts at byte one. The number of iterations stays two, while the second byte offset changes. Here `i` is a byte offset. It is neither a rune ordinal nor a promise of consecutive integers. This loop confines the experiment to valid input; no invalid-input range variant is needed.
 
 ## Comprehension checks
 
-1. **Why does Goal 030’s changed input print 195, while Goal 033 prints 233 for the same initial letter?** Indexing reads the first encoded byte; decoding reconstructs the code point from its encoding. Both values are numeric, but their units differ. See [030 source](../lessons/030-string-bytes/main.go)/[goal](../goals/030-string-bytes.md) and [033 source](../lessons/033-decode-first-rune/main.go)/[goal](../goals/033-decode-first-rune.md).
-2. **Does the failed assignment in Goal 031 run and then panic?** No. The compiler rejects the string element as an assignment destination before execution. Reassigning the variable would be a different operation. See [source](../lessons/031-immutable-string/main.go) and [goal](../goals/031-immutable-string.md).
-3. **Does `2 2` in Goal 032 prove that byte count always equals rune count?** No. It reflects two one-byte encodings in this input. The controlled `"é"` case retains two bytes but has one rune. Neither result establishes a user-perceived character count. See [source](../lessons/032-byte-rune-counts/main.go) and [goal](../goals/032-byte-rune-counts.md).
-4. **Why does Goal 034 skip position 1 in the baseline but not in the variation?** Positions mark the starts of encodings. The first encoding consumes two bytes in `"éA"`, but one byte in `"Aé"`. See [source](../lessons/034-string-range/main.go) and [goal](../goals/034-string-range.md).
+1. **Why does byte indexing print 195, while decoding prints 233 for the same initial letter?** Indexing reads the first encoded byte; decoding reconstructs the code point from its encoding. Both values are numeric, but their units differ. See [byte indexing](../lessons/030-string-bytes/main.go) and [decoding the first rune](../lessons/033-decode-first-rune/main.go).
+2. **Does the failed assignment to `s[0]` run and then panic?** No. The compiler rejects the string element as an assignment destination before execution. Reassigning the variable would be a different operation. See [string immutability](../lessons/031-immutable-string/main.go).
+3. **Does `2 2` in the byte and rune counts prove that byte count always equals rune count?** No. It reflects two one-byte encodings in this input. The controlled `"é"` case retains two bytes but has one rune. Neither result establishes a user-perceived character count. See [counting runes](../lessons/032-byte-rune-counts/main.go).
+4. **Why does string range skip position 1 in the baseline but not in the variation?** Positions mark the starts of encodings. The first encoding consumes two bytes in `"éA"`, but one byte in `"Aé"`. See [ranging over byte positions](../lessons/034-string-range/main.go).
 
 Carry forward one habit: label every count and position with its unit. In the next chapter, element storage and mutability become new questions; the fact that strings permit indexing must not be mistaken for a universal rule about what indexed values allow.

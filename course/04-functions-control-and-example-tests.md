@@ -1,10 +1,10 @@
 # Chapter 04 — Functions, control, and example tests
 
-[Course index](README.md) · Previous: [Bindings, scope, and syntax](03-bindings-scope-and-syntax.md)
+[Course index](README.md) · Previous: [Bindings, scope, and syntax](03-bindings-scope-and-syntax.md) · Next: [Strings, bytes, and runes](05-strings-bytes-and-runes.md)
 
 ## Prerequisites and destination
 
-Bring forward the previous chapter’s distinctions between a variable and its value, declaration and assignment, and same-block reuse and inner-block shadowing. You should also be able to read integer arithmetic and boolean comparisons. Goals 019–029 connect those ideas into a trace: values enter a function, results reach receiving variables, conditions select or repeat statements, and an executable example preserves an expected result.
+Bring forward the previous chapter’s distinctions between a variable and its value, declaration and assignment, and same-block reuse and inner-block shadowing. You should also be able to read integer arithmetic and boolean comparisons. Functions and loops connect those ideas into a trace: values enter a function, results reach receiving variables, conditions select or repeat statements, and an executable example preserves an expected result.
 
 ## Predict, replay, compare
 
@@ -16,7 +16,7 @@ The `go run` programs here are finite and nonblocking: no external timeout is ne
 
 ## 1. A call transfers a value into a named computation
 
-[Goal 019](../goals/019-function-result.md) and its [source](../lessons/019-function-result/main.go) introduce a function declaration. Extract:
+Start with [doubling an argument](../lessons/019-function-result/main.go). Extract:
 
 ```go
 func double(n int) int {
@@ -33,9 +33,9 @@ Predict before running:
 GOTOOLCHAIN=local go run ./lessons/019-function-result/main.go
 ```
 
-Expected stdout is `4\n`. **Disposable hypothetical edit:** change only the call argument from 2 to 5. The same body now adds 5 to 5, giving `10\n`. The result changes because the input changed, not because the declaration was rewritten. This goal needs neither recursion nor methods nor variable argument counts.
+Expected stdout is `4\n`. **Disposable hypothetical edit:** change only the call argument from 2 to 5. The same body now adds 5 to 5, giving `10\n`. The result changes because the input changed, not because the declaration was rewritten. This computation needs neither recursion nor methods nor variable argument counts.
 
-[Goal 020](../goals/020-parameter-copy.md) and its [source](../lessons/020-parameter-copy/main.go) ask whether changing a parameter changes the caller’s variable. Extract:
+Trace [assigning to a parameter](../lessons/020-parameter-copy/main.go). Does changing the parameter change the caller’s variable? Extract:
 
 ```go
 func change(n int) {
@@ -63,7 +63,7 @@ Expected stdout is `5\n2\n`. Trace two storage locations rather than one spellin
 
 ## 2. Results have positions; assignment has phases
 
-[Goal 021](../goals/021-multiple-results.md) and its [source](../lessons/021-multiple-results/main.go) extend the return boundary to two positions. Extract:
+Follow [returning a pair](../lessons/021-multiple-results/main.go). Two return positions give two receiving positions. Extract:
 
 ```go
 func pair(n int) (int, int) {
@@ -79,7 +79,7 @@ GOTOOLCHAIN=local go run ./lessons/021-multiple-results/main.go
 
 Expected stdout is `2 3\n`. **Disposable hypothetical edit:** change only `+ 1` to `+ 2` in the return expression. Now the first position remains 2 while the second becomes 4: `2 4\n`. Matching is positional, not based on the receiving names. Error results and mixed redeclaration are not needed yet.
 
-[Goal 022](../goals/022-tuple-assignment.md) and its [source](../lessons/022-tuple-assignment/main.go) reuse two destinations without declaring them again. Starting with `a=2` and `b=3`, the assignment is `a, b = b, a`.
+Compare the destinations in [tuple assignment](../lessons/022-tuple-assignment/main.go). Here the assignment reuses both destinations. Starting with `a=2` and `b=3`, the assignment is `a, b = b, a`.
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/022-tuple-assignment/main.go
@@ -91,7 +91,7 @@ Predict `3 2\n`: the right-hand values are evaluated before stores replace desti
 
 ## 3. Receiving values does not always introduce every name
 
-[Goal 023](../goals/023-mixed-short-declaration.md) and its [source](../lessons/023-mixed-short-declaration/main.go) start with `var a = 1`, then use `a, b := pair(2)` in the same block.
+Read [reusing a variable in `:=`](../lessons/023-mixed-short-declaration/main.go). Starting with `var a = 1`, the program uses `a, b := pair(2)` in the same block.
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/023-mixed-short-declaration/main.go
@@ -101,7 +101,7 @@ Predict `2 3\n`. Here `a` is reused with the same type and receives 2; `b` is ne
 
 **Disposable hypothetical edit:** add only `var b int` immediately before the short declaration. Now neither name is new. Repeating the command produces a **compile failure**, empty stdout, and nonzero exit (observed as 1), because the short declaration introduces no new variables. Paths and line numbers in diagnostics are not portable expectations. This is not a vet rejection, assertion failure, panic, blocking operation, or race: the program never executes.
 
-[Goal 024](../goals/024-discard-result.md) and its [source](../lessons/024-discard-result/main.go) keep the positional contract but omit one destination. Extract:
+Read [discarding a result](../lessons/024-discard-result/main.go). Only one return value needs a named destination. Extract:
 
 ```go
 	a, _ := pair(2)
@@ -114,11 +114,11 @@ GOTOOLCHAIN=local go run ./lessons/024-discard-result/main.go
 
 Predict `2\n`. The blank identifier discards the second result and creates no readable variable. It does not shift the first result into some other position or suppress the call.
 
-**Disposable hypothetical edit:** change only the receiving declaration to `_, a := pair(2)`. Predict `3\n`: `a` now receives the second result, and the first is discarded. In both versions `a` is the new non-blank variable. Deliberate omission is visible, but this goal does not teach whether an error result should be ignored.
+**Disposable hypothetical edit:** change only the receiving declaration to `_, a := pair(2)`. Predict `3\n`: `a` now receives the second result, and the first is discarded. In both versions `a` is the new non-blank variable. Deliberate omission is visible, but deciding how to handle an error result comes later.
 
 ## 4. A boolean chooses a path; a loop repeatedly asks
 
-[Goal 025](../goals/025-boolean-branch.md) and its [source](../lessons/025-boolean-branch/main.go) hold `n` at zero and test `n > 0`. The first branch prints `nonnegative`; the else branch prints `nonpositive`.
+Trace [branching at zero](../lessons/025-boolean-branch/main.go). The program holds `n` at zero and tests `n > 0`. The first branch prints `nonnegative`; the else branch prints `nonpositive`.
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/025-boolean-branch/main.go
@@ -126,7 +126,7 @@ GOTOOLCHAIN=local go run ./lessons/025-boolean-branch/main.go
 
 Predict `nonpositive\n`, because `0 > 0` is false. **Disposable hypothetical edit:** change only `>` to `>=`, retaining both labels. Now `0 >= 0` is true, so predict `nonnegative\n`. The printed words identify paths; the comparison, not the label, determines whether zero takes a path. Selecting execution does not alter lexical scope: each branch remains a block.
 
-[Goal 026](../goals/026-bounded-loop.md) and its [source](../lessons/026-bounded-loop/main.go) repeat a boolean decision. They initialize `i := 0`, test `i < 3`, print `i`, and assign `i = i + 1` in the body.
+Follow [a condition-only loop](../lessons/026-bounded-loop/main.go). Each iteration tests the loop condition again. The loop initializes `i := 0`, tests `i < 3`, prints `i`, and assigns `i = i + 1` in the body.
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/026-bounded-loop/main.go
@@ -145,7 +145,7 @@ Expected stdout is `0\n1\n2\n`. Progress plus a rechecked bound explains termina
 
 ## 5. Compact spelling must preserve the trace
 
-[Goal 027](../goals/027-three-clause-loop.md) and its [source](../lessons/027-three-clause-loop/main.go) move the familiar operations into a header. Extract:
+Trace [the three-clause loop](../lessons/027-three-clause-loop/main.go). Initialization, condition, and update now appear in the header. Extract:
 
 ```go
 	for i := 0; i < 3; i = i + 1 {
@@ -161,7 +161,7 @@ Predict `0\n1\n2\n`: initializer once, condition before each iteration, post ass
 
 **Disposable hypothetical edit:** move the initializer before the loop and the post assignment to the end of this simple body, leaving only the condition in the header. The same command gives identical stdout and exit 0. This preserves this body’s execution trace, not every property of the source: the declaration now sits in the enclosing block. Nor is this a general rewrite rule for bodies containing `continue`; that limitation matters even though such bodies are outside this lesson.
 
-[Goal 028](../goals/028-increment-statement.md) and its [source](../lessons/028-increment-statement/main.go) shorten the post statement to `i++`.
+Look at [the loop’s post statement](../lessons/028-increment-statement/main.go). The loop uses `i++`.
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/028-increment-statement/main.go
@@ -171,7 +171,7 @@ Predict the same `0\n1\n2\n`. **Disposable hypothetical edit:** replace only `i+
 
 ## 6. Preserve the prediction as an executable example
 
-[Goal 029](../goals/029-executable-example.md) supplies both the [computation](../lessons/029-executable-example/main.go) and the [example test](../lessons/029-executable-example/main_test.go). Test extract:
+Read the [computation](../lessons/029-executable-example/main.go) and the [example test](../lessons/029-executable-example/main_test.go). Test extract:
 
 ```go
 func Example() {
@@ -201,9 +201,9 @@ This is neither compile failure nor vet rejection nor panic: the example ran and
 
 ## Comprehension checks
 
-1. **Why does changing Goal 020’s assignment to 9 leave the last print at 2?** The assignment targets parameter storage, initialized from the caller’s integer value. It does not target the caller’s variable. Revisit the [source](../lessons/020-parameter-copy/main.go) and [goal](../goals/020-parameter-copy.md).
-2. **Why does Goal 022’s sequential variant lose the original 2?** Its second statement reads `a` after the first statement has replaced it. The tuple assignment instead evaluates both right-hand values before storing. See the [source](../lessons/022-tuple-assignment/main.go) and [goal](../goals/022-tuple-assignment.md).
-3. **Does `_` become the required new variable in Goal 024?** No: it discards a result and binds no readable variable. `a` supplies the new non-blank name. See the [source](../lessons/024-discard-result/main.go) and [goal](../goals/024-discard-result.md).
-4. **Does Goal 029’s changed implementation fail to compile?** No. It computes 3 successfully, then fails the retained output expectation of 4. See the [computation](../lessons/029-executable-example/main.go), [test](../lessons/029-executable-example/main_test.go), and [goal](../goals/029-executable-example.md).
+1. **Why does changing the parameter assignment to 9 leave the last print at 2?** The assignment targets parameter storage, initialized from the caller’s integer value. It does not target the caller’s variable. Revisit [assigning to a parameter](../lessons/020-parameter-copy/main.go).
+2. **Why does the sequential swap lose the original 2?** Its second statement reads `a` after the first statement has replaced it. The tuple assignment instead evaluates both right-hand values before storing. See [tuple assignment](../lessons/022-tuple-assignment/main.go).
+3. **Does `_` become the required new variable in the receiving declaration?** No: it discards a result and binds no readable variable. `a` supplies the new non-blank name. See [discarding a result](../lessons/024-discard-result/main.go).
+4. **Does the changed Example computation fail to compile?** No. It computes 3 successfully, then fails the retained output expectation of 4. See [computation](../lessons/029-executable-example/main.go) and [test](../lessons/029-executable-example/main_test.go).
 
 The next topic will build on these call, assignment, and control-flow boundaries to reason about richer data. Keep predicting which value is read, which destination is changed, and which statement executes next.

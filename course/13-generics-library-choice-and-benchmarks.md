@@ -6,13 +6,13 @@
 
 You need loops, early returns, slice indexing and `range`, defined types versus aliases, and Chapter 12's table-test discipline. In particular, distinguish an executed assertion failure from rejection before the test body runs. This chapter follows one operation through six questions: what is its contract, what varies by type, which operations are permitted, does the library already provide it, how do we read its signature, and what can measurement establish?
 
-Use installed **Go 1.27 or newer**, starting every command at the **repository root**. `GOTOOLCHAIN=local` selects the installed toolchain without automatic toolchain downloading. The prefix uses POSIX shell syntax; other shells require their own environment-variable syntax. The named tests are the observation points: Goals 083–087 have empty, silent `main` functions, and Goal 088 is package `search`, not an application.
+Use installed **Go 1.27 or newer**, starting every command at the **repository root**. `GOTOOLCHAIN=local` selects the installed toolchain without automatic toolchain downloading. The prefix uses POSIX shell syntax; other shells require their own environment-variable syntax. The named tests are the observation points: the five search examples have empty, silent `main` functions, and the benchmark uses package `search`, not an application.
 
 Before each run, predict the result. All controlled variants below are **disposable hypothetical edits**, made only in a disposable copy. Keep the baseline unchanged, repeat the exact relevant command after the edit, inspect its exit status directly, and rerun the unchanged baseline. Successful baseline tests below exit 0 with empty stderr. Harness markers are excerpts; durations and diagnostic locations vary. A zero exit without the intended test or benchmark running is not success.
 
 ## 1. The contract includes *earliest*
 
-Read [Goal 083](../goals/083-first-match-search.md), its [implementation](../lessons/083-first-match-search/main.go), and [TestFirstMatch](../lessons/083-first-match-search/main_test.go). Searching is not merely asking whether an element exists. `Index` returns its **earliest index**, or `-1` when absent, without changing elements.
+Read the [integer search](../lessons/083-first-match-search/main.go) and [TestFirstMatch](../lessons/083-first-match-search/main_test.go). Searching is not merely asking whether an element exists. `Index` returns its **earliest index**, or `-1` when absent, without changing elements.
 
 Implementation extract:
 
@@ -41,7 +41,7 @@ The observed run reports `TestFirstMatch` passing. In a disposable copy, change 
 
 ## 2. Generalize the operation, not its meaning
 
-[Goal 084](../goals/084-generic-search.md) supplies the same search in [main.go](../lessons/084-generic-search/main.go), tested for integers and strings by [TestGenericIndex](../lessons/084-generic-search/main_test.go). Function extract:
+The [generic search](../lessons/084-generic-search/main.go) provides the same operation, tested for integers and strings by [TestGenericIndex](../lessons/084-generic-search/main_test.go). Function extract:
 
 ```go
 func Index[T comparable](values []T, target T) int {
@@ -69,7 +69,7 @@ The observed result is a pass, exit 0. The controlled edit changes only the stri
 
 ## 3. A constraint grants permission inside the body
 
-[Goal 085](../goals/085-constraint-permission.md), its [generic implementation](../lessons/085-constraint-permission/main.go), and [TestConstraint](../lessons/085-constraint-permission/main_test.go) isolate the reason for `comparable`. A generic function must be valid under its declared constraint, not merely happen to work for the calls currently in its test file.
+The [generic implementation](../lessons/085-constraint-permission/main.go) and [TestConstraint](../lessons/085-constraint-permission/main_test.go) isolate the reason for `comparable`. A generic function must be valid under its declared constraint, not merely happen to work for the calls currently in its test file.
 
 **Predict:** integer and string cases, including nil and empty slices, compile and pass with `T comparable`.
 
@@ -81,11 +81,11 @@ They do. Now, only in a disposable copy, replace `comparable` with `any` in the 
 
 No. The observed command exits 1 with a build failure; the compiler rejects `value == target` because arbitrary `T` values need not support equality. The test never runs. This is **compile failure**, not Chapter 12's printf vet rejection, not an executed assertion failure, and not a panic. A constraint both restricts permissible type arguments and authorizes operations on parameter values.
 
-There is a deliberate boundary in [085's source](../lessons/085-constraint-permission/main.go) and [specification](../goals/085-constraint-permission.md): `comparable` is not a universal runtime no-panic promise. Interface type arguments can satisfy this constraint; comparing interface values can still panic when their dynamic values are not comparable. The integer/string tests do not exercise that boundary. Keep it as a caveat, not an extra interface-element experiment or a claim that this baseline panics.
+There is a deliberate boundary in [the constraint example](../lessons/085-constraint-permission/main.go): `comparable` is not a universal runtime no-panic promise. Interface type arguments can satisfy this constraint; comparing interface values can still panic when their dynamic values are not comparable. The integer/string tests do not exercise that boundary. Keep it as a caveat, not an extra interface-element experiment or a claim that this baseline panics.
 
 ## 4. Compare with a contract, not just another implementation
 
-[Goal 086](../goals/086-library-search.md) compares [custom search](../lessons/086-library-search/main.go) with `slices.Index` in [TestIndexAgreement](../lessons/086-library-search/main_test.go). The library contract is first occurrence or `-1`. The table includes nil, empty, absent, ordinary, and duplicate inputs, using the defined slice type `Numbers`.
+The agreement test compares [custom search](../lessons/086-library-search/main.go) with `slices.Index` in [TestIndexAgreement](../lessons/086-library-search/main_test.go). The library contract is first occurrence or `-1`. The table includes nil, empty, absent, ordinary, and duplicate inputs, using the defined slice type `Numbers`.
 
 Test-body extract:
 
@@ -115,7 +115,7 @@ The changed program compiles; it simply violates the expected behavior. The less
 
 ## 5. Read the two restrictions separately
 
-[Goal 087](../goals/087-underlying-slice-constraint.md) makes the library-shaped signature visible in a minimal [forwarding wrapper](../lessons/087-underlying-slice-constraint/main.go), exercised by [TestDefinedSlice](../lessons/087-underlying-slice-constraint/main_test.go). Declaration extract:
+The defined-slice example makes the library-shaped signature visible in a minimal [forwarding wrapper](../lessons/087-underlying-slice-constraint/main.go), exercised by [TestDefinedSlice](../lessons/087-underlying-slice-constraint/main_test.go). Declaration extract:
 
 ```go
 type Numbers []int
@@ -141,7 +141,7 @@ They pass. In the disposable hypothetical edit, remove only `~`, leaving `S []E`
 
 ## 6. Measure a specified workload, not “search speed”
 
-[Goal 088](../goals/088-benchmark-search.md) retains [the generic operation](../lessons/088-benchmark-search/search.go), with correctness and measurement in [search_test.go](../lessons/088-benchmark-search/search_test.go). Run **TestIndexContract before measurement**: it checks both implementations against fixed results, including duplicate and defined-slice cases.
+The benchmark package retains [the generic operation](../lessons/088-benchmark-search/search.go), with correctness and measurement in [search_test.go](../lessons/088-benchmark-search/search_test.go). Run **TestIndexContract before measurement**: it checks both implementations against fixed results, including duplicate and defined-slice cases.
 
 ```sh
 GOTOOLCHAIN=local go test -v -count=1 -timeout=10s -run '^TestIndexContract$' ./lessons/088-benchmark-search
@@ -176,17 +176,17 @@ The retained local observations used Go 1.27.3, darwin/arm64, Apple M3 Pro. All 
 | Disposable change, 1024 | 280.9, 261.7, 262.4, 261.9, 261.7 | 264.0, 261.5, 261.8, 262.3, 345.6 |
 | Baseline recheck, 8 | 3.797, 3.711, 3.485, 3.470, 3.467 | 3.468, 3.717, 3.715, 3.716, 3.492 |
 
-These are **retained local observations only, not a new winner**. The 345.6 sample must not be silently discarded, nor may the recheck's variation be treated as a source change. Five samples expose variability but do not establish statistical decisiveness. Zero measured allocations does not mean setup allocated nothing. This absent-target integer workload says nothing decisive about other machines, toolchains, hit positions, element types, or a new data structure. Record those boundaries along with measurements, as [Goal 088](../goals/088-benchmark-search.md) requires.
+These are **retained local observations only, not a new winner**. The 345.6 sample must not be silently discarded, nor may the recheck's variation be treated as a source change. Five samples expose variability but do not establish statistical decisiveness. Zero measured allocations does not mean setup allocated nothing. This absent-target integer workload says nothing decisive about other machines, toolchains, hit positions, element types, or a new data structure. Record those boundaries along with measurements.
 
 ## Comprehension checks
 
-1. **Why doesn't changing 085 to `any` merely fail a test?** The body loses permission to use equality, so compilation fails before [TestConstraint](../lessons/085-constraint-permission/main_test.go) executes. [Goal 085](../goals/085-constraint-permission.md) isolates this static permission.
-2. **Why are duplicates essential in 086?** An ordinary single match cannot distinguish first from last. The duplicate case in [the test](../lessons/086-library-search/main_test.go) exposes custom 2 versus required 0, exactly the contrast in [Goal 086](../goals/086-library-search.md).
-3. **Does `~[]E` permit incomparable elements?** It describes underlying slice shape, not equality. `E comparable` supplies the separate restriction in [087's wrapper](../lessons/087-underlying-slice-constraint/main.go) and [goal](../goals/087-underlying-slice-constraint.md).
-4. **Can a fast benchmark prove the first-match contract?** No. [088's benchmark](../lessons/088-benchmark-search/search_test.go) checks only absent-target results during measurement. `TestIndexContract` checks the behavioral cases first; [Goal 088](../goals/088-benchmark-search.md) keeps those claims separate.
+1. **Why doesn't changing the constraint to `any` merely fail a test?** The body loses permission to use equality, so compilation fails before [TestConstraint](../lessons/085-constraint-permission/main_test.go) executes.
+2. **Why are duplicates essential when testing first-match behavior?** An ordinary single match cannot distinguish first from last. The duplicate case in [the test](../lessons/086-library-search/main_test.go) exposes custom 2 versus required 0.
+3. **Does `~[]E` permit incomparable elements?** It describes underlying slice shape, not equality. `E comparable` supplies the separate restriction in [the forwarding wrapper](../lessons/087-underlying-slice-constraint/main.go).
+4. **Can a fast benchmark prove the first-match contract?** No. [The benchmark](../lessons/088-benchmark-search/search_test.go) checks only absent-target results during measurement. `TestIndexContract` checks the behavioral cases first.
 
 ## Carry forward: choosing not to add an abstraction
 
-The evidence supports ordinary `slices.Index`, not a custom structure selected by these timings. Goals 107–108 remain conditional and **unimplemented**: Goal 107 has no accepted evidence-motivated structure protocol, and Goal 108 requires an accepted Goal 107 result plus separately approved composition. This is a reasoned nondecision, not completed code or a failed benchmark contest.
+Use `slices.Index` for ordinary first-match search. These measurements supply no requirement that calls for another data structure. A composition experiment would first need a justified structure result, then a separate protocol for testing the parts together.
 
 The next topic is concurrency: channel communication, goroutines, and explicit completion. Keep the same discipline—state the contract, predict the observation, and distinguish what the evidence actually establishes.

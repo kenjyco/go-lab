@@ -4,7 +4,7 @@
 
 ## Prerequisites and the question to carry
 
-You should be able to trace assignment, distinguish a variable from its value, and follow a finite `for` loop. The previous chapter separated string byte positions from decoded rune values and showed that indexing does not necessarily permit mutation. Now Goals 035–045 ask: **when two variables are related by assignment, which later changes can one observe through the other?**
+You should be able to trace assignment, distinguish a variable from its value, and follow a finite `for` loop. The previous chapter separated string byte positions from decoded rune values and showed that indexing does not necessarily permit mutation. Now ask: **when two variables are related by assignment, which later changes can one observe through the other?**
 
 The answer depends on the value copied. An array contains element values. A slice describes a segment of backing storage. Copying that description is not copying the elements it describes. We will first separate those two levels, then use them to predict `append` and explicit element copying.
 
@@ -18,7 +18,7 @@ These are finite, nonblocking `go run` programs; no external timeout is needed. 
 
 ## 1. Array assignment copies element values
 
-Read [Goal 035](../goals/035-array-copy.md) and its [source](../lessons/035-array-copy/main.go). An array's fixed length is part of its type: this example uses `[2]int`, not merely “some integers.” Assignment copies its element values.
+Read [array assignment](../lessons/035-array-copy/main.go). An array's fixed length is part of its type: this example uses `[2]int`, not merely “some integers.” Assignment copies its element values.
 
 **Predict:** after `b := a`, does writing `b[0]` change `a[0]`?
 
@@ -38,7 +38,7 @@ This is element-value copying, not a promise of recursive deep copying for every
 
 ## 2. Valid positions and copied iteration values
 
-[Goal 036](../goals/036-index-bounds.md) and its [source](../lessons/036-index-bounds/main.go) establish the position rule. Extract:
+Check how [the program indexes an array](../lessons/036-index-bounds/main.go). Extract:
 
 ```go
 	a := [2]int{2, 3}
@@ -56,7 +56,7 @@ The baseline prints `3`. Valid indices are zero through length minus one. **Disp
 
 The failure occurs at runtime because `i` is a variable. A constant out-of-range index would instead be rejected at compile time. That distinction explains the experiment's choice of a variable; it is not an invitation to replace this bounded case with another failure.
 
-Now read [Goal 037](../goals/037-range-element-copy.md) and its [source](../lessons/037-range-element-copy/main.go). Extract:
+Now read [range-element copies](../lessons/037-range-element-copy/main.go). Extract:
 
 ```go
 	for i, v := range a {
@@ -89,11 +89,11 @@ The range element variable receives a copied `int`. Assigning to `v` changes tha
 9 9
 ```
 
-In the first body execution, `v` already holds 2 when the indexed write changes `a[0]`. Printing `v` still prints 2. The second execution similarly prints 3 while changing `a[1]`. This accepted experiment establishes the copied-int distinction. It does **not** establish that later array-range iterations always read the current original array after arbitrary intervening mutations; array-expression evaluation and more complex element values are outside this goal.
+In the first body execution, `v` already holds 2 when the indexed write changes `a[0]`. Printing `v` still prints 2. The second execution similarly prints 3 while changing `a[1]`. This array-range experiment establishes the copied-int distinction. It does **not** establish that later array-range iterations always read the current original array after arbitrary intervening mutations; array-expression evaluation and more complex element values are outside this experiment.
 
 ## 3. A slice has an extent and refers to storage
 
-[Goal 038](../goals/038-slice-extent.md) and its [source](../lessons/038-slice-extent/main.go) form `s := a[:2]` from `[3]int{2, 3, 4}`. This views backing-array elements without copying them.
+Trace how the program forms [a slice view](../lessons/038-slice-extent/main.go). The expression `s := a[:2]` selects two elements of `[3]int{2, 3, 4}`. The slice gives access to the backing-array elements without copying them.
 
 Two numbers answer different questions:
 
@@ -108,7 +108,7 @@ GOTOOLCHAIN=local go run ./lessons/038-slice-extent/main.go
 
 The output is `2 3`. **Disposable hypothetical edit:** change only `a[:2]` to `a[:1]`. Output becomes `1 3`: shortening the visible extent has not moved the start or the backing array's end. Capacity is not extra permission to index beyond length; extension and indexing are separate operations.
 
-[Goal 039](../goals/039-slice-descriptor-copy.md) and its [source](../lessons/039-slice-descriptor-copy/main.go) separate descriptor changes from element changes. A useful model of a slice value is a descriptor containing length, capacity, and a reference to backing storage. Assignment copies that descriptor.
+Read [reslicing a copied descriptor](../lessons/039-slice-descriptor-copy/main.go). A useful model of a slice value is a descriptor containing length, capacity, and a reference to backing storage. Assignment copies that descriptor.
 
 **Predict:** if `a` covers three elements, `b := a`, and only `b` is resliced, does `a` become shorter?
 
@@ -118,9 +118,9 @@ GOTOOLCHAIN=local go run ./lessons/039-slice-descriptor-copy/main.go
 
 The baseline prints `3 2`. **Disposable hypothetical edit:** replace only `b = b[:2]` with `b = b[:1]`; output becomes `3 1`. Reslicing produces a new extent stored in `b`. It does not update the separate descriptor held by `a`.
 
-But separate descriptors need not mean separate elements. [Goal 040](../goals/040-slice-shared-elements.md) and its [source](../lessons/040-slice-shared-elements/main.go) copy a slice over a two-element array and write `b[0] = 9`.
+But separate descriptors need not mean separate elements. Trace [writing a shared element](../lessons/040-slice-shared-elements/main.go). The program copies a slice over a two-element array and writes `b[0] = 9`.
 
-**Predict:** should this match Goal 035's `2 9`?
+**Predict:** should this match the array copy’s `2 9`?
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/040-slice-shared-elements/main.go
@@ -130,7 +130,7 @@ It prints `9 9`. Both copied descriptors still refer to the same backing element
 
 ## 4. Make chooses length and capacity separately
 
-Read [Goal 041](../goals/041-make-slice.md) and its [source](../lessons/041-make-slice/main.go). Extract:
+Read [slice length and capacity](../lessons/041-make-slice/main.go). Extract:
 
 ```go
 	s := make([]int, 1, 2)
@@ -147,7 +147,7 @@ The output is `1 2 0`. `make` provides initialized backing storage, with integer
 
 ## 5. Append returns a descriptor; capacity determines sharing
 
-[Goal 042](../goals/042-append-with-capacity.md) and its [source](../lessons/042-append-with-capacity/main.go) use spare capacity. **Predict:** which length changes when the returned slice is assigned to `b`?
+Read [appending within capacity](../lessons/042-append-with-capacity/main.go). **Predict:** which length changes when the returned slice is assigned to `b`?
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/042-append-with-capacity/main.go
@@ -162,7 +162,7 @@ The output is `1 2 7`. Trace the operations:
 
 **Disposable hypothetical edit:** change only the appended value from 7 to 8. Output becomes `1 2 8`. This confirms shared storage without pretending that `a`'s length changed.
 
-Contrast [Goal 043](../goals/043-append-new-storage.md) and its [source](../lessons/043-append-new-storage/main.go). Extract:
+Contrast [appending beyond capacity](../lessons/043-append-new-storage/main.go). Extract:
 
 ```go
 	a := make([]int, 1, 1)
@@ -183,7 +183,7 @@ The baseline prints `2 9`. Appending requires length 2, but capacity is only 1. 
 
 ## 6. Zero length does not determine nil state
 
-[Goal 044](../goals/044-nil-empty-slices.md) and its [source](../lessons/044-nil-empty-slices/main.go) compare the zero slice with an initialized empty slice. **Predict:** must two zero lengths imply the same nil state?
+Compare [nil and empty slices](../lessons/044-nil-empty-slices/main.go). **Predict:** must two zero lengths imply the same nil state?
 
 ```sh
 GOTOOLCHAIN=local go run ./lessons/044-nil-empty-slices/main.go
@@ -195,7 +195,7 @@ The output is `0 0 true false`. The declaration `var a []int` gives the nil zero
 
 ## 7. Independent elements require separate destination storage
 
-[Goal 045](../goals/045-copy-slice-elements.md) and its [source](../lessons/045-copy-slice-elements/main.go) make independence explicit. Extract:
+Read [copying slice elements](../lessons/045-copy-slice-elements/main.go). Extract:
 
 ```go
 	b := make([]int, len(a))
@@ -212,13 +212,13 @@ GOTOOLCHAIN=local go run ./lessons/045-copy-slice-elements/main.go
 
 Output is `2 9`. `make` supplies separate destination elements; `copy` fills that existing destination with source element values. The later write reaches only `b`'s storage. **Disposable hypothetical edit:** replace just the two allocation-and-copy statements with `b := a`. Output becomes `9 9`, returning to descriptor copying and shared elements.
 
-For these integers, separate destination elements give the desired independence. `copy` is not a recursive clone of storage referenced by more complex elements. Nor should accidental append reallocation be treated as an explicit copying strategy: Goal 043 showed how changing capacity changes sharing.
+For these integers, separate destination elements give the desired independence. `copy` is not a recursive clone of storage referenced by more complex elements. Nor should accidental append reallocation be treated as an explicit copying strategy: the append experiment showed how changing capacity changes sharing.
 
 ## Comprehension checks
 
-1. **Why can reslicing `b` leave `a` unchanged while writing `b[0]` affects both?** Reslicing replaces one copied descriptor; indexing reaches shared backing elements. The experiments deliberately isolate those operations: [039 source](../lessons/039-slice-descriptor-copy/main.go)/[goal](../goals/039-slice-descriptor-copy.md), [040 source](../lessons/040-slice-shared-elements/main.go)/[goal](../goals/040-slice-shared-elements.md).
-2. **Why does Goal 042 use `a[:2][1]`, not simply rely on capacity for indexing?** `a` retains length 1. Capacity permits extending the view to length 2; only then is index 1 within length. See [source](../lessons/042-append-with-capacity/main.go) and [goal](../goals/042-append-with-capacity.md).
-3. **Does changing Goal 043's capacity merely make reuse more likely?** No. Sufficient capacity requires reuse; insufficient capacity requires new backing storage. That causal change explains `2 9` versus `9 9`. See [source](../lessons/043-append-new-storage/main.go) and [goal](../goals/043-append-new-storage.md).
-4. **Does Goal 036's failed variant prove the compiler rejected the program?** No. Its variable index is checked at runtime and panics. Compile rejection of an invalid constant index is a different boundary. See [source](../lessons/036-index-bounds/main.go) and [goal](../goals/036-index-bounds.md).
+1. **Why can reslicing `b` leave `a` unchanged while writing `b[0]` affects both?** Reslicing replaces one copied descriptor; indexing reaches shared backing elements. The experiments deliberately isolate those operations: [reslicing a copied descriptor](../lessons/039-slice-descriptor-copy/main.go), [writing a shared element](../lessons/040-slice-shared-elements/main.go).
+2. **Why does the spare-capacity example use `a[:2][1]`, not simply rely on capacity for indexing?** `a` retains length 1. Capacity permits extending the view to length 2; only then is index 1 within length. See [appending within capacity](../lessons/042-append-with-capacity/main.go).
+3. **Does changing the initial capacity merely make reuse more likely?** No. Sufficient capacity requires reuse; insufficient capacity requires new backing storage. That causal change explains `2 9` versus `9 9`. See [appending beyond capacity](../lessons/043-append-new-storage/main.go).
+4. **Does the out-of-bounds panic mean the compiler rejected the program?** No. Its variable index is checked at runtime and panics. Compile rejection of an invalid constant index is a different boundary. See [a variable index](../lessons/036-index-bounds/main.go).
 
 Carry forward two questions: **what value was copied, and what storage does that value still refer to?** They will organize the next chapter's treatment of maps, structs, pointers, and parameters without turning ordinary assignment into several unrelated rules.

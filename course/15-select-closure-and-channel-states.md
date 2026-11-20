@@ -4,17 +4,17 @@
 
 ## Prerequisites: separate readiness from completion
 
-Bring three ideas from the previous chapter: channel values can refer to one shared communication object; buffered communication depends on available space or queued values; and a receive is not a join. You also need zero values, two-result assignment, `range`, deferred calls, and named `testing.T` tests. Goals 096–099 now add a different question: **what state makes this particular operation ready?**
+Bring three ideas from the previous chapter: channel values can refer to one shared communication object; buffered communication depends on available space or queued values; and a receive is not a join. You also need zero values, two-result assignment, `range`, deferred calls, and named `testing.T` tests. Now ask: **what state makes this particular operation ready?**
 
-The conceptual path is deliberate. [Goal 096](../goals/096-select-readiness.md) uses a [single-goroutine program](../lessons/096-select-readiness/main.go) to isolate readiness from scheduling. [Goal 097](../goals/097-producer-closure.md) introduces [producer-owned closure and a finite range](../lessons/097-producer-closure/main.go). [Goal 098](../goals/098-closed-receive.md) exposes [the receive presence flag](../lessons/098-closed-receive/main.go), and [Goal 099](../goals/099-nil-channel.md) contrasts [nil and closed channels](../lessons/099-nil-channel/main.go). Closing, draining, and joining will turn out to be three distinct events.
+Start with a [single-goroutine program](../lessons/096-select-readiness/main.go) to isolate readiness from scheduling. Follow [producer-owned closure and a finite range](../lessons/097-producer-closure/main.go), inspect [the receive presence flag](../lessons/098-closed-receive/main.go), then compare [nil and closed channels](../lessons/099-nil-channel/main.go). Closing, draining, and joining are three distinct events.
 
 Use installed **Go 1.27 or newer**. All commands below start at the **repository root**, including when working in a disposable copy. `GOTOOLCHAIN=local` selects the installed toolchain instead of downloading one. This prefix is POSIX shell syntax; other shells need their equivalent environment-variable syntax.
 
-Before each replay, predict the outcome. All controlled variants below are **disposable hypothetical edits**, never changes to the baseline. Repeat the same command in the disposable copy, inspect its exit status directly, and then rerun the unchanged baseline. The successful replays described here exit 0 with empty stderr. The finite `go run` programs need no external timeout; the producer experiment uses its accepted bounded test command.
+Before each replay, predict the outcome. All controlled variants below are **disposable hypothetical edits**, never changes to the baseline. Repeat the same command in the disposable copy, inspect its exit status directly, and then rerun the unchanged baseline. The successful replays described here exit 0 with empty stderr. The finite `go run` programs need no external timeout; the producer experiment uses its named test with a finite timeout.
 
 ## 1. A select asks what can proceed now
 
-Read [Goal 096](../goals/096-select-readiness.md) and the [complete source](../lessons/096-select-readiness/main.go). The program first creates a capacity-one channel and sends 7 into it. It then reaches this source extract:
+Read [the buffered select](../lessons/096-select-readiness/main.go). The program first creates a capacity-one channel and sends 7 into it. It then reaches this source extract:
 
 ```go
 	select {
@@ -64,11 +64,11 @@ This replay also exits 0. The unchanged drain handles both versions. Source extr
 
 In the baseline, `queued` is 1; in the variant, it is 2. `len(ch)` counts queued elements, not capacity or future sends. The snapshot is safe as a bound here because **only this goroutine accesses the channel**. A concurrent consumer could change occupancy after a length check; this program does not establish `len` as a concurrent synchronization technique.
 
-The important limit of [096's source](../lessons/096-select-readiness/main.go) and [specification](../goals/096-select-readiness.md) is that there is only one communication case. It does not experimentally compare two ready cases. Multiple ready cases do **not** acquire source-order priority, and this example supplies no fairness or scheduling evidence. Reason about readiness first, not textual position.
+The important limit of [this select](../lessons/096-select-readiness/main.go) is that there is only one communication case. It does not experimentally compare two ready cases. Multiple ready cases do **not** acquire source-order priority, and this example supplies no fairness or scheduling evidence. Reason about readiness first, not textual position.
 
 ## 2. Closure ends the stream, not necessarily the task
 
-[Goal 097](../goals/097-producer-closure.md), its [implementation](../lessons/097-producer-closure/main.go), and [TestProducerClosure](../lessons/097-producer-closure/main_test.go) add one producer. The capacity-two channel can hold its entire production of 1 and 2. Producer extract:
+The [channel-range example](../lessons/097-producer-closure/main.go) and [TestProducerClosure](../lessons/097-producer-closure/main_test.go) add one producer. The capacity-two channel can hold its entire production of 1 and 2. Producer extract:
 
 ```go
 	go func() {
@@ -119,7 +119,7 @@ Those paired expectation changes describe a new valid input case. Changing produ
 
 ## 3. A zero payload is still a real element
 
-A range hides the receive's presence decision. [Goal 098](../goals/098-closed-receive.md) and its [program](../lessons/098-closed-receive/main.go) make it explicit. In a single goroutine, the program creates a capacity-one channel, sends integer 0, and closes it. First receive extract:
+A range hides the receive's presence decision. The [two-result receive](../lessons/098-closed-receive/main.go) makes it explicit. In a single goroutine, the program creates a capacity-one channel, sends integer 0, and closes it. First receive extract:
 
 ```go
 	value, ok := <-ch
@@ -141,7 +141,7 @@ Exact stdout:
 
 At the first receive the channel is already closed, but still contains the sent 0. Receiving that actual element gives `ok == true`. At the second receive it is closed and empty, so the receive proceeds immediately with the element type's zero value and `ok == false`.
 
-Thus `ok` does **not** simply answer “is this channel currently open?” It distinguishes an actual received element from a zero returned because the channel is closed and drained. Looking only at the integer loses that distinction. This also explains 097's range: buffered elements remain available after close, and exhaustion is not confused with receiving an integer zero.
+Thus `ok` does **not** simply answer “is this channel currently open?” It distinguishes an actual received element from a zero returned because the channel is closed and drained. Looking only at the integer loses that distinction. This also explains the producer example’s range: buffered elements remain available after close, and exhaustion is not confused with receiving an integer zero.
 
 For the **disposable hypothetical edit**, remove only the initial `ch <- 0`. Keep allocation, close, and both receives. Repeat the same command. Exact stdout becomes:
 
@@ -150,11 +150,11 @@ For the **disposable hypothetical edit**, remove only the initial `ch <- 0`. Kee
 0 false
 ```
 
-Both receives now encounter the closed-and-drained state. The second receive does not block just because the first one already observed exhaustion. No worker exists in this specimen, so there is no separate task to join. Sends on closed channels and recovery are outside [098's scope](../goals/098-closed-receive.md); do not turn this receive experiment into a different failure experiment.
+Both receives now encounter the closed-and-drained state. The second receive does not block just because the first one already observed exhaustion. No worker exists in this specimen, so there is no separate task to join. Sends on closed channels and recovery are outside this receive experiment; do not turn this receive experiment into a different failure experiment.
 
 ## 4. Nil disables communication; closed enables receive
 
-[Goal 099](../goals/099-nil-channel.md) and its [source](../lessons/099-nil-channel/main.go) start with the channel type's zero value. Source extract:
+The [nil-channel select](../lessons/099-nil-channel/main.go) starts with the channel type's zero value. Source extract:
 
 ```go
 	var ch chan int
@@ -194,7 +194,7 @@ received 0 false
 
 The initialized, closed-and-drained channel has a ready receive. Therefore the communication case executes and `default` does not.
 
-Use this comparison to consolidate [099's state distinction](../goals/099-nil-channel.md), illustrated by [its select](../lessons/099-nil-channel/main.go) and [098's buffered receives](../lessons/098-closed-receive/main.go):
+Compare the states in [the nil-channel select](../lessons/099-nil-channel/main.go) and [the buffered receives](../lessons/098-closed-receive/main.go):
 
 | State at receive | Can the receive proceed? | Result when it proceeds |
 | --- | --- | --- |
@@ -207,11 +207,11 @@ Open-empty and nil can both leave a receive unready at this moment, but for diff
 
 ## Comprehension checks
 
-1. **Why does increasing capacity in 096 change the printed branch?** In [the program](../lessons/096-select-readiness/main.go), the initial send occupies one slot. [Goal 096](../goals/096-select-readiness.md) changes only total space: capacity two leaves room for 8. Source order never supplies that space.
-2. **Can 097 return immediately after range without its explicit join?** That would remove a separate guarantee. [The producer](../lessons/097-producer-closure/main.go) closes before deferred `Done`; range can finish in between. [Goal 097](../goals/097-producer-closure.md) deliberately requires joining as well as draining.
-3. **Does `0 true` prove the channel is still open?** No. [098 closes before either receive](../lessons/098-closed-receive/main.go). [Goal 098](../goals/098-closed-receive.md) establishes that `true` identifies a real buffered element, even when its value is zero and the channel is already closed.
-4. **Why doesn't 099's closed variant select `default`?** [Its receive case](../lessons/099-nil-channel/main.go) becomes ready after the controlled initialization change. Under [Goal 099's rule](../goals/099-nil-channel.md), closed-and-drained yields zero and false immediately; only the nil baseline disables that case.
+1. **Why does increasing capacity in the send example change the printed branch?** In [the program](../lessons/096-select-readiness/main.go), the initial send occupies one slot. The variation changes only total space: capacity two leaves room for 8. Source order never supplies that space.
+2. **Can the consumer return immediately after range without its explicit join?** That would remove a separate guarantee. [The producer](../lessons/097-producer-closure/main.go) closes before deferred `Done`; range can finish in between. Only the join confirms the worker has finished.
+3. **Does `0 true` prove the channel is still open?** No. [The program closes the channel before either receive](../lessons/098-closed-receive/main.go). The presence flag identifies a real buffered element, even when its value is zero and the channel is already closed.
+4. **Why doesn't the closed-channel variant select `default`?** [Its receive case](../lessons/099-nil-channel/main.go) becomes ready after the controlled initialization change. A closed-and-drained channel yields zero and false immediately; only the nil baseline disables that case.
 
 ## Carry forward
 
-Keep four questions separate: which operation is ready, whether a payload was actually received, who owns stream closure, and whether the producing task has completed. The [joined producer](../lessons/097-producer-closure/main.go) and [Goal 097](../goals/097-producer-closure.md) are the bridge to the next chapter: observing a stream event is not a substitute for the synchronization contract needed before reading shared state. These successful replays establish readiness and termination behavior—not a race diagnosis, a fairness guarantee, or source-order priority among multiple ready cases.
+Keep four questions separate: which operation is ready, whether a payload was actually received, who owns stream closure, and whether the producing task has completed. The [joined producer](../lessons/097-producer-closure/main.go) is the bridge to the next chapter: observing a stream event is not a substitute for the synchronization contract needed before reading shared state. These successful replays establish readiness and termination behavior—not a race diagnosis, a fairness guarantee, or source-order priority among multiple ready cases.

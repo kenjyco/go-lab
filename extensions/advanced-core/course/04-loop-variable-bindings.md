@@ -1,8 +1,8 @@
 # Loop variable bindings
 
-Which variable will a function read if its body runs only after the loop ends? In the original course, a [nested declaration](../../../course/03-bindings-scope-and-syntax.md) can shadow an outer name, a [range value](../../../course/06-arrays-slices-and-backing-storage.md) can be copied from an array, and a [closure](../../../course/10-functions-defer-and-file-ownership.md) can still read a variable after its value changes. All three rules apply to this loop.
+Which variable will a function read if its body runs only after the loop ends? In the original course, a [nested declaration](../../../course/03-bindings-scope-and-syntax.md) can shadow an outer name, a [range value](../../../course/06-arrays-slices-and-backing-storage.md) can be copied from an array, and a [closure](../../../course/10-functions-defer-and-file-ownership.md) can still read a variable after its value changes. Here the range expression is a slice. Each iteration copies an integer from that slice before the closure captures its variable.
 
-[08-core-loop-binding specification](../08-core-loop-binding/README.md) · [Implementation](../08-core-loop-binding/contract.go) · [Test and expectations](../08-core-loop-binding/contract_test.go)
+[Closures over range variables](../08-core-loop-binding/contract.go) · [`TestLoopBindings`](../08-core-loop-binding/contract_test.go)
 
 ```go
 	values := []int{2, 5}
@@ -22,7 +22,7 @@ Which variable will a function read if its body runs only after the loop ends? I
 | `for _, v := range values` | First iteration's variable, holding 2 | Second iteration's variable, holding 5 | `[2, 5]` |
 | `for _, v = range values` | Outer variable, last assigned 5 | Same outer variable | `[5, 5]` |
 
-Run the committed first row from the repository root.
+Run the first row from the repository root.
 
 ```sh
 GOTOOLCHAIN=local go test -v -count=1 -timeout=10s -run '^TestLoopBindings$' ./extensions/advanced-core/08-core-loop-binding

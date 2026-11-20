@@ -4,7 +4,7 @@ A reader has four bytes of space to fill and three bytes of input. How can it ta
 
 ## Which bytes belong to this read?
 
-[06-core-read specification](../06-core-read/README.md) · [Implementation](../06-core-read/contract.go) · [Test and expectations](../06-core-read/contract_test.go)
+[Collecting short reads](../06-core-read/contract.go) · [`TestReaderContract`](../06-core-read/contract_test.go)
 
 The scripted reader holds `"abc"`, an offset, and a limit of two bytes per call. The consumer owns a four-byte scratch buffer `p` and a separate result slice. Notice which line first uses the count.
 
@@ -30,9 +30,9 @@ The [Reader contract](https://pkg.go.dev/io@go1.27.3#Reader) permits a short rea
 
 ## How much made it to the destination?
 
-[07-core-copy specification](../07-core-copy/README.md) · [Implementation](../07-core-copy/contract.go) · [Test and expectations](../07-core-copy/contract_test.go)
+[Copying to a writer](../07-core-copy/contract.go) · [`TestCopyContract`](../07-core-copy/contract_test.go)
 
-The previous consumer owns each read. Here `copyStream` delegates the transfer to `io.Copy`. The original [error chapter](../../../course/09-variadics-and-error-contracts.md) supplies a way to recognize a particular error through a wrapper. Read the writer in the test to see how one total limit applies across all its calls.
+The previous consumer owns each read. Here `copyStream` delegates the transfer to `io.Copy`. The original [error chapter](../../../course/09-variadics-and-error-contracts.md) supplies a way to recognize a particular error through a wrapper. The following excerpt from [`limitedWriter.Write` in the test](../07-core-copy/contract_test.go) shows how one total limit applies across all calls.
 
 ```go
 func (w *limitedWriter) Write(p []byte) (int, error) {

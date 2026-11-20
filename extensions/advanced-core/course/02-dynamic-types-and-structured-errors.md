@@ -4,7 +4,7 @@ The original [interface chapter](../../../course/08-defined-types-methods-and-in
 
 ## Does this interface hold an int?
 
-[03-core-assert specification](../03-core-assert/README.md) · [Implementation](../03-core-assert/contract.go) · [Test and expectations](../03-core-assert/contract_test.go)
+[Two assertion forms](../03-core-assert/contract.go) · [`TestAssertionForms`](../03-core-assert/contract_test.go)
 
 ```go
 	var i any = int(7)
@@ -23,7 +23,7 @@ The original expectations failed. Pair the expected comma-ok result with `0, fal
 
 ## Which nil reaches which case?
 
-[04-core-type-switch specification](../04-core-type-switch/README.md) · [Implementation](../04-core-type-switch/contract.go) · [Test and expectations](../04-core-type-switch/contract_test.go)
+[Type-switch cases](../04-core-type-switch/contract.go) · [`TestTypeSwitch`](../04-core-type-switch/contract_test.go)
 
 ```go
 	case nil:
@@ -50,7 +50,7 @@ Change only the third input to `(*Count)(nil)`. It supplies a dynamic type, so t
 
 ## Which error holds the failed input?
 
-[05-core-error-detail specification](../05-core-error-detail/README.md) · [Implementation](../05-core-error-detail/contract.go) · [Test and expectations](../05-core-error-detail/contract_test.go)
+[Wrapping a parse error](../05-core-error-detail/contract.go) · [`TestWrappedErrorDetail`](../05-core-error-detail/contract_test.go)
 
 In the original [error chapter](../../../course/09-variadics-and-error-contracts.md), `errors.Is` answers whether an error matches a target such as a sentinel. Here the caller needs a field, the original text that failed to parse. `strconv.Atoi("two")` returns an error whose concrete value is a non-nil `*strconv.NumError` with `Num == "two"`. The test checks that original value directly before adding context. [strconv.NumError](https://pkg.go.dev/strconv@go1.27.3#NumError) · [errors.Is](https://pkg.go.dev/errors@go1.27.3#Is)
 

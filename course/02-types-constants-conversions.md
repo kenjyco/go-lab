@@ -6,7 +6,7 @@
 
 Bring the preceding chapter’s distinction between an expression and its printed result: you should recognize literal values, named values, comparisons, and integer versus floating-point division. You should also be able to read a small `main` function and run one supplied Go file. Here we ask a new question: **when does a value acquire a type, and what does that type permit?**
 
-Goals 006–011 form one argument. An explicit variable type constrains an initializer; omitting that type still produces a typed variable. Constants can postpone a representation decision, but assignment eventually checks a destination. An explicitly typed constant keeps its type, and a conversion can explicitly request another one.
+An explicit variable type constrains an initializer; omitting that type still produces a typed variable. Constants can postpone a representation decision, but assignment eventually checks a destination. An explicitly typed constant keeps its type, and a conversion can explicitly request another one.
 
 The examples deliberately print very little. Identical output does not imply identical typing rules. Our task is to explain why each program reaches printing—or why compilation prevents execution altogether.
 
@@ -14,7 +14,7 @@ The examples deliberately print very little. Identical output does not imply ide
 
 Use an installed **Go 1.27 or newer**. All commands below start at the repository root. `GOTOOLCHAIN=local` selects the installed toolchain rather than downloading another. This is POSIX shell environment-assignment notation; on other shells, set that environment variable using the shell’s equivalent syntax.
 
-These finite programs require no input or blocking communication. Run the goal commands directly.
+These finite programs require no input or blocking communication. Run each command directly.
 
 For each lesson:
 
@@ -23,13 +23,13 @@ For each lesson:
 3. In a **disposable copy of the repository**, make only the specified hypothetical edit. Repeat the same command from that copy’s root.
 4. Explain the result, then rerun the unchanged baseline in the original repository.
 
-Every controlled variant in this chapter belongs only in that disposable copy. Do not accumulate edits between cases. To capture status directly in a POSIX shell, use `status=$?` immediately after each command, then `printf 'exit=%s\n' "$status"`. Do not pipe a failing command through another command and mistake the pipeline’s status for its result.
+Every controlled variant in this chapter belongs only in that disposable copy. Do not accumulate edits between cases. To capture status directly in a POSIX shell, use `run_status=$?` immediately after each command, then `printf 'exit=%s\n' "$run_status"`. Do not pipe a failing command through another command and mistake the pipeline’s status for its result.
 
 These are standalone programs, not test packages: no test-name selectors or test-run markers are involved. Baseline observations below have exit status 0 and empty stderr. The rejected variants have nonzero status, empty program stdout, and compiler diagnostics on stderr. Diagnostic wording and file locations are not portable exact output, so classify the cause rather than matching a full message.
 
 ## 1. A declared type is a constraint, not a display preference
 
-Read [Goal 006](../goals/006-explicit-variable-types.md) alongside its [complete source](../lessons/006-explicit-variable-types/main.go). This is an extract, with surrounding code omitted:
+Look at [the declaration of `n`](../lessons/006-explicit-variable-types/main.go). This is an extract, with surrounding code omitted:
 
 ```go
 	var n int8 = 2
@@ -46,11 +46,11 @@ The exact stdout is `2\n`. The integer constant `2` is acceptable in this contex
 
 **Disposable hypothetical edit:** change only the declared type from `int8` to `bool`. Keep the initializer `2` and the print unchanged. Predict before repeating the command: this fails compilation. Boolean values are `true` and `false`; an integer constant is not assignable to `bool`. The program does not start, so there is no printed `2`, no runtime panic, and no conversion from a number to a truth value.
 
-As a reference, Goal 006 and its source point to the specification’s numeric families: signed integers `int8`, `int16`, `int32`, `int64`, `int`; unsigned integers `uint8`, `uint16`, `uint32`, `uint64`, `uint`, `uintptr`; floating-point types `float32`, `float64`; and complex types `complex64`, `complex128`. Their widths and permitted operations follow the numeric-type rules. This list is not permission to mix distinct numeric types implicitly, and `uintptr` does not introduce pointer arithmetic. We will test one compatibility question here, not each family.
+As a reference, the Go specification lists these numeric families: signed integers `int8`, `int16`, `int32`, `int64`, `int`; unsigned integers `uint8`, `uint16`, `uint32`, `uint64`, `uint`, `uintptr`; floating-point types `float32`, `float64`; and complex types `complex64`, `complex128`. Their widths and permitted operations follow the numeric-type rules. This list is not permission to mix distinct numeric types implicitly, and `uintptr` does not introduce pointer arithmetic. We will test one compatibility question here, not each family.
 
 ## 2. Inference chooses a type; it does not remove typing
 
-Now read [Goal 007](../goals/007-default-variable-type.md) and its [source](../lessons/007-default-variable-type/main.go). The declaration is `var n = 2`. The supplied observation uses `fmt.Printf("%T\n", n)`; `%T` reports the type rather than the numeric value. It is observation scaffolding, not a general formatting lesson.
+Now read [default type inference](../lessons/007-default-variable-type/main.go). The declaration is `var n = 2`. The supplied observation uses `fmt.Printf("%T\n", n)`; `%T` reports the type rather than the numeric value. It is observation scaffolding, not a general formatting lesson.
 
 **Predict:** Will the result be `int8`, `int`, or an untyped value?
 
@@ -62,11 +62,11 @@ The exact stdout is `int\n`. Trace the decision: the initializer is an untyped i
 
 **Disposable hypothetical edit:** change only the initializer from `2` to `2.5`. The repeated command succeeds with exact stdout `float64\n`. That initializer is an untyped floating-point constant, whose default type here is `float64`. We changed the declaration’s input and thus the inferred type; we did not make an existing variable switch types during execution.
 
-Goals 006 and 007 separate two routes to a typed variable: a declared destination can accept a compatible constant, while an omitted destination causes the declaration to choose a default type.
+These declarations show two routes to a typed variable: a declared destination can accept a compatible constant, while an omitted destination causes the declaration to choose a default type.
 
 ## 3. Exact constant arithmetic can precede storage
 
-[Goal 008](../goals/008-constant-computation.md) and its [source](../lessons/008-constant-computation/main.go) make that timing consequential. Extract:
+To see why timing matters, read [constant arithmetic](../lessons/008-constant-computation/main.go). Extract:
 
 ```go
 	const k = 100000000000000000000
@@ -87,7 +87,7 @@ This failure is not runtime overflow followed by cancellation. The later `k - k`
 
 ## 4. Destination representability is a boundary check
 
-Read [Goal 009](../goals/009-constant-representability.md) and its [source](../lessons/009-constant-representability/main.go). Extract:
+Read [the `int8` boundary](../lessons/009-constant-representability/main.go). Extract:
 
 ```go
 	const k = 127
@@ -109,7 +109,7 @@ This connects the previous two sections: postponing a type choice for a constant
 
 ## 5. Fitting numerically is not enough for a typed constant
 
-[Goal 010](../goals/010-typed-constants.md) and its [source](../lessons/010-typed-constants/main.go) isolate a different boundary. Extract:
+Trace [the assignment of a typed constant](../lessons/010-typed-constants/main.go). Extract:
 
 ```go
 	const k = 2
@@ -127,11 +127,11 @@ The exact stdout is `2\n`. The untyped constant is assignable to `int64` because
 
 **Disposable hypothetical edit:** change only the first declaration to `const k int8 = 2`. The repeated command fails compilation. Two still fits both integer types, but the expression `k` now has type `int8`. It does not automatically become `int64` just because the destination is wider.
 
-Compare this with Goal 009 carefully. There, an untyped constant failed a representability check. Here, the value is small enough, but an explicitly typed constant fails direct assignment to a different numeric type. “It fits” and “it is assignable” are not interchangeable explanations. Constant means the value is fixed; it does not mean the expression has no type.
+Compare this with the `int8` overflow. There, an untyped constant failed a representability check. Here, the value is small enough, but an explicitly typed constant fails direct assignment to a different numeric type. “It fits” and “it is assignable” are not interchangeable explanations. Constant means the value is fixed; it does not mean the expression has no type.
 
 ## 6. Conversion makes the requested type explicit
 
-Read [Goal 011](../goals/011-explicit-conversion.md) and its [source](../lessons/011-explicit-conversion/main.go). The key declaration, as an extract, is:
+Read [an explicit conversion](../lessons/011-explicit-conversion/main.go). The key declaration, as an extract, is:
 
 ```go
 	var n int64 = int64(k)
@@ -147,19 +147,19 @@ The exact stdout is `2\n`. Work through the types: `k` is an `int8` constant; `i
 
 Although the parentheses resemble a call, `int64` names a type here. This is a conversion expression, not a function call. Its effect in this example is established by the conversion and constant-expression rules, not by a function body running.
 
-**Disposable hypothetical edit:** remove only the `int64(...)` conversion, assigning `k` directly. The repeated command fails compilation for the same typed-assignment mismatch isolated in Goal 010. This controlled reversal shows exactly what the conversion contributes. It does not establish that every numeric conversion preserves values; value-changing conversions and other conversion failures are outside this experiment.
+**Disposable hypothetical edit:** remove only the `int64(...)` conversion, assigning `k` directly. The repeated command fails compilation because `k` still has type `int8` and the destination has type `int64`. This controlled reversal shows exactly what the conversion contributes. It does not establish that every numeric conversion preserves values; value-changing conversions and other conversion failures are outside this experiment.
 
 ## Comprehension checks
 
-Try answering before reading each explanation. Each check refers to the linked source/spec pair in its section above.
+Try answering before reading each explanation.
 
-1. **Goals 006–007:** Why can the same literal `2` initialize an `int8` in one source but yield an `int` variable in another? **Answer:** The explicit destination in 006 supplies the type and requires representability. In 007 there is no explicit destination, so the untyped integer initializer receives its default type. The literal has not acquired one universal variable type independent of context.
-2. **Goal 008:** Why does changing `const` to `var` fail even though the printed expression simplifies to one? **Answer:** Creating the variable requires a representable initializer first. The default `int` cannot hold that initializer; later arithmetic never executes. Constant arithmetic can instead compute the small result before storage is needed.
-3. **Goals 009–010:** Are their failures both caused by a number being too large? **Answer:** No. The changed 009 value, 128, exceeds `int8`’s range. In changed 010, two fits, but `k` has explicit type `int8`, which is not directly assignable to `int64`.
-4. **Goal 011:** Does conversion change the declaration of `k`? **Answer:** No. It produces a converted expression with type `int64`; `k` remains an `int8` constant. Removing that expression exposes the original mismatch again.
+1. **Explicit and inferred types:** Why can the same literal `2` initialize an `int8` in one source but yield an `int` variable in another? **Answer:** The [explicit destination `int8`](../lessons/006-explicit-variable-types/main.go) supplies the type and requires representability. In [`var n = 2`](../lessons/007-default-variable-type/main.go) there is no explicit destination, so the untyped integer initializer receives its default type. The literal has not acquired one universal variable type independent of context.
+2. **Constant arithmetic:** Why does changing `const` to `var` fail even though the printed expression simplifies to one? **Answer:** [Creating the variable](../lessons/008-constant-computation/main.go) requires a representable initializer first. The default `int` cannot hold that initializer; later arithmetic never executes. Constant arithmetic can instead compute the small result before storage is needed.
+3. **Representability and assignability:** Are their failures both caused by a number being too large? **Answer:** No. The [out-of-range value](../lessons/009-constant-representability/main.go), 128, exceeds `int8`’s range. In the [typed assignment](../lessons/010-typed-constants/main.go), 2 fits, but `k` has explicit type `int8`, which is not directly assignable to `int64`.
+4. **Conversion:** Does [the conversion](../lessons/011-explicit-conversion/main.go) change the declaration of `k`? **Answer:** No. It produces a converted expression with type `int64`; `k` remains an `int8` constant. Removing that expression exposes the original mismatch again.
 
 ## Keep the evidence categories separate
 
-Across these six baseline programs, execution succeeds without a panic. Five controlled variants fail compilation; only Goal 007’s variant runs and changes its type report. None is a vet rejection, test assertion failure, blocking operation, or race report. A nonzero status alone cannot identify which category occurred: inspect the cause, and do not count a missing tool or timeout as the predicted compiler rejection.
+Across these six baseline programs, execution succeeds without a panic. Five controlled variants fail compilation; only the default-type variation runs and changes its type report. None is a vet rejection, test assertion failure, blocking operation, or race report. A nonzero status alone cannot identify which category occurred: inspect the cause, and do not count a missing tool or timeout as the predicted compiler rejection.
 
-The source/spec pairs explain the rules; the replay outputs are observations consistent with those rules. No outcome here depends on scheduling or a nondeterministic ordering. Carry forward this decision sequence: **constant or variable; typed or untyped; explicit destination or default type; representable and assignable; conversion requested or absent.** The next chapter turns from these value/type decisions to bindings, scope, and syntax.
+For the language rules, read “Constants,” “Representability,” and “Assignability” in your installed Go specification. The replay outputs show how those rules apply to these declarations. No outcome here depends on scheduling or a nondeterministic ordering. Carry forward this decision sequence: **constant or variable; typed or untyped; explicit destination or default type; representable and assignable; conversion requested or absent.** The next chapter turns from these value/type decisions to bindings, scope, and syntax.
