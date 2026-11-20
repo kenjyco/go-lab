@@ -1,9 +1,9 @@
 # One Language Deep — Go
 
 Follow the [17-chapter Go course](course/README.md), starting with
-[Reading Go expressions](course/01-reading-go-expressions.md). Read a small
-program, predict what it will do, then run it. Change one thing in a
-disposable copy and explain why the observation changes.
+[Reading Go expressions](course/01-reading-go-expressions.md). Open the
+[first Go program](lessons/001-read-expression/main.go), predict what it
+will print, then run it. Try changing one operand and explain the new result.
 
 To run the examples, use the complete local source folder provided to you
 and an installed **Go 1.27 or newer**. Open a terminal at the repository root,

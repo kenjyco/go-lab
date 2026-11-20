@@ -7,9 +7,7 @@ func main() {
 	// byte sequences: "a" followed by "b" produces "ab".
 	// Composing text is a useful consequence, not a historical design claim;
 	// no numeric conversion or indexing is involved.
-	// fmt.Println adds a newline: predict stdout "ab\n" and exit 0.
-	// In a disposable copy, change only "b" to "c": predict "ac\n", exit 0.
-	// These predictions follow language rules and the library contract;
-	// replay observations are separate evidence, not implementation details.
+	// Println prints ab on one line.
+	// Changing "b" to "c" prints ac instead.
 	fmt.Println("a" + "b")
 }

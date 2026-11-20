@@ -6,13 +6,15 @@
 
 Bring forward the previous chapter’s distinctions between a variable and its value, declaration and assignment, and same-block reuse and inner-block shadowing. You should also be able to read integer arithmetic and boolean comparisons. Functions and loops connect those ideas into a trace: values enter a function, results reach receiving variables, conditions select or repeat statements, and an executable example preserves an expected result.
 
-## Predict, replay, compare
+## Read and run
 
-Use an installed **Go 1.27 or newer**. All commands below start at the repository root, including when repeated in a disposable copy. `GOTOOLCHAIN=local` selects the installed toolchain without downloading another one. This environment-prefix notation is POSIX shell syntax; other shells require their own way to set the same variable.
+Use Go 1.27 or newer. Run each command from the directory containing
+`go.mod`. Before you run a file, follow each value from the call to the
+line that prints it. For a loop, write down one line for each iteration.
 
-Before each command, predict stdout and the reason for it. Run the unchanged baseline, then make only the labeled **disposable hypothetical edit** in a disposable copy and repeat the identical command. Compare stdout, stderr, and exit status; capture each command’s status directly rather than masking it with a pipeline or later command. Finally rerun the unchanged baseline. None of these edits belongs in the baseline.
-
-The `go run` programs here are finite and nonblocking: no external timeout is needed. Their successful runs have empty stderr and exit 0. Below, `\n` denotes a newline in exact expected stdout. Test markers are excerpts rather than portable full transcripts; durations vary.
+Try the optional changes one at a time. Use a separate
+[practice copy](README.md#create-a-disposable-practice-checkout) for the
+deliberate compiler rejection and the failing Example test.
 
 ## 1. A call transfers a value into a named computation
 
@@ -30,10 +32,14 @@ Read the pieces separately: `double` names the computation; `n int` declares its
 Predict before running:
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/019-function-result/main.go
+go run ./lessons/019-function-result/main.go
 ```
 
-Expected stdout is `4\n`. **Disposable hypothetical edit:** change only the call argument from 2 to 5. The same body now adds 5 to 5, giving `10\n`. The result changes because the input changed, not because the declaration was rewritten. This computation needs neither recursion nor methods nor variable argument counts.
+```text
+4
+```
+
+**Try it.** Change the call argument from 2 to 5. The same function now adds 5 to 5 and returns 10 to the caller, which prints it.
 
 Trace [assigning to a parameter](../lessons/020-parameter-copy/main.go). Does changing the parameter change the caller’s variable? Extract:
 
@@ -47,10 +53,15 @@ func change(n int) {
 The caller declares its own `n` as 2, calls `change(n)`, then prints its own `n`. Predict both lines:
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/020-parameter-copy/main.go
+go run ./lessons/020-parameter-copy/main.go
 ```
 
-Expected stdout is `5\n2\n`. Trace two storage locations rather than one spelling:
+```text
+5
+2
+```
+
+The two declarations give the name `n` two different places to store a value.
 
 | Event | Caller’s `n` | Parameter `n` |
 | --- | --- | --- |
@@ -59,7 +70,16 @@ Expected stdout is `5\n2\n`. Trace two storage locations rather than one spellin
 | Function assignment | 2 | 5 |
 | Caller prints after return | 2 | No longer used here |
 
-**Disposable hypothetical edit:** change only the function’s assignment from 5 to 9. Predict `9\n2\n`. Calls assign argument values into parameter storage; assigning this integer parameter does not replace the caller’s integer. Do not generalize that into “all storage reachable through any passed value is independent.” This example establishes only the integer case.
+**Try it.** Change the assignment inside `change` from 5 to 9. Which line
+will change?
+
+```text
+9
+2
+```
+
+The function assigns to its own integer parameter. The caller still has 2
+when the function returns.
 
 ## 2. Results have positions; assignment has phases
 
@@ -74,32 +94,51 @@ func pair(n int) (int, int) {
 The source receives `pair(2)` with `a, b := pair(2)`. The first result initializes `a`; the second initializes `b`. Predict:
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/021-multiple-results/main.go
+go run ./lessons/021-multiple-results/main.go
 ```
 
-Expected stdout is `2 3\n`. **Disposable hypothetical edit:** change only `+ 1` to `+ 2` in the return expression. Now the first position remains 2 while the second becomes 4: `2 4\n`. Matching is positional, not based on the receiving names. Error results and mixed redeclaration are not needed yet.
+```text
+2 3
+```
+
+**Try it.** Change `+ 1` to `+ 2` in the return expression. The line becomes `2 4`. The first result still goes to `a`, and the second goes to `b`.
 
 Compare the destinations in [tuple assignment](../lessons/022-tuple-assignment/main.go). Here the assignment reuses both destinations. Starting with `a=2` and `b=3`, the assignment is `a, b = b, a`.
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/022-tuple-assignment/main.go
+go run ./lessons/022-tuple-assignment/main.go
 ```
 
-Predict `3 2\n`: the right-hand values are evaluated before stores replace destination values. Conceptually, first retain the old values `(3, 2)`, then store them into `(a, b)`. This explanation does not require adding temporary variables to the source.
+```text
+3 2
+```
 
-**Disposable hypothetical edit:** replace that one tuple assignment with `a = b` followed by `b = a`. Predict `3 3\n`. After the first statement, `a` is already 3; the second statement reads that replacement, not the original 2. Both versions compile and run successfully. The changed result is an ordering consequence, not a runtime failure.
+Go evaluates the right-hand values first. It reads the old `b` and `a`,
+then stores those values in `a` and `b`.
+
+**Try it.** Replace the tuple assignment with `a = b` on one line and
+`b = a` on the next. Now the second statement reads the value just
+assigned to `a`. The line becomes `3 3`.
 
 ## 3. Receiving values does not always introduce every name
 
 Read [reusing a variable in `:=`](../lessons/023-mixed-short-declaration/main.go). Starting with `var a = 1`, the program uses `a, b := pair(2)` in the same block.
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/023-mixed-short-declaration/main.go
+go run ./lessons/023-mixed-short-declaration/main.go
 ```
 
-Predict `2 3\n`. Here `a` is reused with the same type and receives 2; `b` is newly declared and receives 3. The original `a` is not shadowed by another variable in an inner block. Short declaration requires at least one new non-blank variable, not that every variable be new.
+```text
+2 3
+```
 
-**Disposable hypothetical edit:** add only `var b int` immediately before the short declaration. Now neither name is new. Repeating the command produces a **compile failure**, empty stdout, and nonzero exit (observed as 1), because the short declaration introduces no new variables. Paths and line numbers in diagnostics are not portable expectations. This is not a vet rejection, assertion failure, panic, blocking operation, or race: the program never executes.
+Here `a` already exists in the same block and receives 2. The declaration
+introduces `b`, which receives 3.
+
+**Try it in a copy.** Add `var b int` immediately before the short
+declaration. Both names now exist. The compiler reports that there are no
+new variables on the left of `:=`. The command exits nonzero before the
+program can print either value.
 
 Read [discarding a result](../lessons/024-discard-result/main.go). Only one return value needs a named destination. Extract:
 
@@ -109,27 +148,38 @@ Read [discarding a result](../lessons/024-discard-result/main.go). Only one retu
 ```
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/024-discard-result/main.go
+go run ./lessons/024-discard-result/main.go
 ```
 
-Predict `2\n`. The blank identifier discards the second result and creates no readable variable. It does not shift the first result into some other position or suppress the call.
+```text
+2
+```
 
-**Disposable hypothetical edit:** change only the receiving declaration to `_, a := pair(2)`. Predict `3\n`: `a` now receives the second result, and the first is discarded. In both versions `a` is the new non-blank variable. Deliberate omission is visible, but deciding how to handle an error result comes later.
+The blank identifier `_` discards the second result. **Try it.** Change
+the declaration to `_, a := pair(2)`. Now `a` receives the second result
+and the program prints `3`. In both declarations, `a` supplies the new
+non-blank variable.
 
 ## 4. A boolean chooses a path; a loop repeatedly asks
 
 Trace [branching at zero](../lessons/025-boolean-branch/main.go). The program holds `n` at zero and tests `n > 0`. The first branch prints `nonnegative`; the else branch prints `nonpositive`.
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/025-boolean-branch/main.go
+go run ./lessons/025-boolean-branch/main.go
 ```
 
-Predict `nonpositive\n`, because `0 > 0` is false. **Disposable hypothetical edit:** change only `>` to `>=`, retaining both labels. Now `0 >= 0` is true, so predict `nonnegative\n`. The printed words identify paths; the comparison, not the label, determines whether zero takes a path. Selecting execution does not alter lexical scope: each branch remains a block.
+```text
+nonpositive
+```
+
+At zero, `n > 0` is false, so the `else` branch runs. **Try it.** Change
+`>` to `>=` and keep both labels. Zero now satisfies the condition and
+the program prints `nonnegative`.
 
 Follow [a condition-only loop](../lessons/026-bounded-loop/main.go). Each iteration tests the loop condition again. The loop initializes `i := 0`, tests `i < 3`, prints `i`, and assigns `i = i + 1` in the body.
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/026-bounded-loop/main.go
+go run ./lessons/026-bounded-loop/main.go
 ```
 
 Before observing, trace every condition check:
@@ -141,7 +191,23 @@ Before observing, trace every condition check:
 | 2 | true | Print 2, assign 3 |
 | 3 | false | No body execution |
 
-Expected stdout is `0\n1\n2\n`. Progress plus a rechecked bound explains termination. **Disposable hypothetical edit:** change only `<` to `<=`. At 3 the body now prints 3 and assigns 4; the next check is false. Predict `0\n1\n2\n3\n`. This is a finite boundary experiment, not an invitation to remove progress and create a blocking experiment.
+```text
+0
+1
+2
+```
+
+**Try it.** Change only `<` to `<=`. Predict the last line.
+
+```text
+0
+1
+2
+3
+```
+
+At 3 the body runs once more. The update takes `i` to 4, where the
+condition becomes false. Keep the update and the finite bound in place.
 
 ## 5. Compact spelling must preserve the trace
 
@@ -154,20 +220,39 @@ Trace [the three-clause loop](../lessons/027-three-clause-loop/main.go). Initial
 ```
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/027-three-clause-loop/main.go
+go run ./lessons/027-three-clause-loop/main.go
 ```
 
-Predict `0\n1\n2\n`: initializer once, condition before each iteration, post assignment after each completed body, then another condition check. The initializer’s `i` is scoped to the `for` statement, including its body.
+```text
+0
+1
+2
+```
 
-**Disposable hypothetical edit:** move the initializer before the loop and the post assignment to the end of this simple body, leaving only the condition in the header. The same command gives identical stdout and exit 0. This preserves this body’s execution trace, not every property of the source: the declaration now sits in the enclosing block. Nor is this a general rewrite rule for bodies containing `continue`; that limitation matters even though such bodies are outside this lesson.
+The initializer runs once. Go checks the condition before each iteration
+and runs the post statement after each completed body. The header declares
+`i` in the scope of the `for` statement, including its body.
+
+**Try it.** Move the initializer before the loop and the update to the end
+of this simple body. The same three lines print, but `i` now belongs to
+the enclosing block. A body containing `continue` would need separate
+reasoning because it could skip an update placed at the end of the body.
 
 Look at [the loop’s post statement](../lessons/028-increment-statement/main.go). The loop uses `i++`.
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/028-increment-statement/main.go
+go run ./lessons/028-increment-statement/main.go
 ```
 
-Predict the same `0\n1\n2\n`. **Disposable hypothetical edit:** replace only `i++` with `i = i + 1`; output and successful exit remain identical. Increment is a **statement**, not a value-producing expression. In this header it supplies the one-step update; it is not a returned value to feed into another computation.
+```text
+0
+1
+2
+```
+
+**Try it.** Replace `i++` with `i = i + 1`. Each iteration still advances
+`i` by one, so you see the same three lines. In Go, increment is a
+statement. It updates `i` without producing an expression value.
 
 ## 6. Preserve the prediction as an executable example
 
@@ -180,7 +265,7 @@ func Example() {
 }
 ```
 
-Predict a pass before running the exact command:
+What value does `double(2)` return to `fmt.Println`, and will its printed line match `// Output: 4`? Run this command from the root in a POSIX shell. For PowerShell and cmd syntax, see the [operators guide](../OPERATORS-GUIDE.md#run-tests-that-actually-check-behavior).
 
 ```sh
 GOTOOLCHAIN=local go test -v -count=1 -timeout=5s -run '^Example$' ./lessons/029-executable-example/main.go ./lessons/029-executable-example/main_test.go
@@ -188,7 +273,7 @@ GOTOOLCHAIN=local go test -v -count=1 -timeout=5s -run '^Example$' ./lessons/029
 
 Explicit filenames select these two files in the same package. The test harness invokes `Example` and compares its printed output with the `Output` expectation. The anchored selector chooses exactly `Example`; confirm that `=== RUN   Example` appears and that the example passes. A no-tests-matched exit 0 would not establish this result. `-count=1` prevents cached success from replacing execution; `-timeout=5s` bounds the test run. The baseline exits 0 with empty stderr.
 
-**Disposable hypothetical edit:** change only `double`’s implementation from `return n + n` to `return n + 1`, retaining the expectation. The call now prints 3, while the test still expects 4. Repeat the exact command: expect an output-assertion failure and nonzero exit (observed as 1). The mismatch excerpt is:
+**Try it in a copy.** Change only `double`’s implementation from `return n + n` to `return n + 1`, retaining the expectation. The call now prints 3, while the test still expects 4. Repeat the exact command: expect an output-assertion failure and nonzero exit (observed as 1). The mismatch excerpt is:
 
 ```text
 got:

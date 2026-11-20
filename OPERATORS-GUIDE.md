@@ -94,7 +94,27 @@ repository root, the directory containing `go.mod`, `README.md`,
 `lessons/`, and `course/`. If your provided folder is named `go-lab`, enter
 that folder rather than its parent.
 
-For a POSIX shell such as sh, bash, or zsh, run each line from that root:
+With Go 1.27 or newer, run the first program from that root in your shell.
+
+```sh
+go run ./lessons/001-read-expression/main.go
+```
+
+```text
+5
+```
+
+To check your installation, run `go version`. To check the active module,
+run `go env GOMOD` and look for this folder’s `go.mod`. The module requires
+Go 1.27.0 or newer. With automatic toolchain switching enabled, the Go
+command can select another toolchain from PATH or download one to meet
+the module or active workspace requirement.
+
+For a controlled offline toolchain check, use `GOTOOLCHAIN=local` to select
+the toolchain bundled with your installed Go command. An older bundled
+toolchain cannot satisfy a newer `go.mod` requirement. In local-only mode,
+Go reports an error when loading that module. In a POSIX shell, the setting
+applies to just the prefixed command.
 
 ```sh
 GOTOOLCHAIN=local go version
@@ -102,26 +122,8 @@ GOTOOLCHAIN=local go env GOOS GOARCH GOMOD GOTOOLCHAIN
 GOTOOLCHAIN=local go run ./lessons/001-read-expression/main.go
 ```
 
-Read the version: `go1.27.0` or later meets the module minimum; `go1.26.x`
-does not. `GOMOD` should name this copy's `go.mod`, and `GOTOOLCHAIN` should
-be `local`. `GOOS` and `GOARCH` should describe your intended target. The
-last command should exit successfully and print exactly:
-
-```text
-5
-```
-
-There is a newline after `5`. The program compiles and runs its `main`
-function, verifying this small expression and output path. It does not
-verify every lesson, run tests, or establish race-tool availability.
-
-`GOTOOLCHAIN=local` is shell environment syntax, not Go code. It selects the
-installed toolchain and prevents automatic toolchain downloads; an
-insufficient local compiler should fail visibly. See the official
-[toolchain selection documentation](https://go.dev/doc/toolchain).
-The POSIX prefix applies to that command only.
-
-In **Windows PowerShell**, use this equivalent from the same repository root:
+In **PowerShell**, use the following commands in a fresh terminal at the
+same root. The setting lasts for this shell and its children.
 
 ```powershell
 $env:GOTOOLCHAIN = 'local'
@@ -131,11 +133,58 @@ go run ./lessons/001-read-expression/main.go
 $LASTEXITCODE
 ```
 
-The final value should be `0`. The environment assignment affects the
-current PowerShell process and its child commands; close this terminal
-when finished to discard that session setting. In **cmd**, use
-`set GOTOOLCHAIN=local` first and `echo %ERRORLEVEL%` immediately after the
-Go command. Do not paste POSIX prefixes or PowerShell assignments into cmd.
+In **cmd**, use a fresh terminal at that root.
+
+```bat
+set GOTOOLCHAIN=local
+go version
+go env GOOS GOARCH GOMOD GOTOOLCHAIN
+go run ./lessons/001-read-expression/main.go
+echo %ERRORLEVEL%
+```
+
+Check the bundled version, target, module path and `local` setting. After a
+successful run, the status check prints `0`. Close the temporary Windows
+shell to discard its setting. See the official
+[toolchain selection documentation](https://go.dev/doc/toolchain).
+
+## Create a standalone practice checkout
+
+With a supplied source folder, duplicate the whole folder in a temporary
+location outside the original. Open a terminal beside the duplicate’s
+`go.mod` and make the experimental edit there. This copies current work
+and needs no Git. Return to the original folder for an unchanged run.
+
+To practice from the committed version of a local Git repository, open a POSIX shell (such as sh, bash, or zsh) at the
+root of your existing local repository—the directory containing `go.mod`.
+Run these commands in the same terminal, stopping if any command fails:
+
+```sh
+original=$(pwd -P)
+practice_dir=$(mktemp -d "${TMPDIR:-/tmp}/go-lab-practice.XXXXXX") &&
+  git clone --no-hardlinks "$original" "$practice_dir/go-lab" &&
+  cd "$practice_dir/go-lab" &&
+  pwd
+```
+
+This copies the local repository's committed history and checks out its
+current branch; uncommitted edits and untracked files are not copied.
+No remote server is needed. `--no-hardlinks` keeps the copy's Git files
+independent. Confirm that `pwd` shows the new practice directory, then run
+chapter commands and make experimental edits there. Those edits do not
+change the original checkout. Keep this terminal open so the variables
+remain available, and do not push from the practice copy.
+
+When finished, save any notes you want to keep, then return to the original:
+
+```sh
+cd "$original"
+printf 'Practice folder to discard: %s\n' "$practice_dir"
+```
+
+In your file manager, delete only the temporary folder printed above,
+including its `go-lab` copy. Check the full path before deleting; keep the
+original repository. Repeat the setup for a fresh experiment.
 
 ## Run tests that actually check behavior
 
@@ -214,11 +263,26 @@ freedom.
 
 ## Recognize intended failures
 
-Keep source changes in a fresh
-[disposable practice checkout](course/README.md#create-a-disposable-practice-checkout).
-That workflow clones local committed history without a remote server. Run
-the unchanged baseline first, make only the stated variation in the copy,
-capture its exit status and diagnostic, then recheck the unchanged baseline.
+Use a fresh [practice copy](#create-a-standalone-practice-checkout) for an
+intended failure. Run the unchanged example, make only the stated edit in
+the copy, then run the same command there. Compare the diagnostic with the
+cause described in the chapter and recheck the unchanged original.
+
+To inspect the streams separately, append `>stdout.txt 2>stderr.txt` to the
+command in the disposable copy, using fresh filenames so you preserve any
+existing work. Capture the command’s exit status immediately, before reading
+the files or running another command. In a POSIX shell use
+
+```sh
+run_status=$?
+printf 'exit status: %s\n' "$run_status"
+```
+
+In PowerShell use `$LASTEXITCODE` and in cmd use `echo %ERRORLEVEL%` on
+the next line. For a rejected build, expect a nonzero exit, compiler
+diagnostics on stderr and no program stdout. Check that the diagnostic
+identifies the edited declaration or expression. A missing Go command or a
+wrong working directory can also cause failure.
 
 | Observation | What to establish |
 | --- | --- |

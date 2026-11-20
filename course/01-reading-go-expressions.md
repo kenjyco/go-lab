@@ -4,23 +4,14 @@
 
 ## Before you begin
 
-Use an installed **Go 1.27 or newer** and open a terminal at the repository
-root, the directory containing `go.mod` and `lessons/`. No prior Go knowledge
-is required. Check the selected toolchain in a POSIX shell such as sh, bash,
-or zsh:
+Use Go 1.27 or newer. Open a terminal in the directory containing `go.mod`
+and `lessons/`. All five commands start there. If you need help finding Go
+or the right folder, see the [first-program instructions](../OPERATORS-GUIDE.md#open-the-repository-and-run-the-first-program).
 
-```sh
-GOTOOLCHAIN=local go version
-```
-
-The prefix selects the installed toolchain for that command. For other shells,
-see the [first-program instructions](../OPERATORS-GUIDE.md#open-the-repository-and-run-the-first-program).
-
-## 1. Find the expression inside the envelope
+## 1. Add two numbers
 
 Open the [addition program](../lessons/001-read-expression/main.go).
-Before running it, predict the line that `fmt.Println(2 + 3)` will print.
-Here is the complete source:
+Here is the complete file. What value will reach `fmt.Println`?
 
 ```go
 package main
@@ -28,41 +19,33 @@ package main
 import "fmt"
 
 // After initialization, execution enters main.
-// The shell prefix GOTOOLCHAIN=local selects the installed toolchain; it is not Go syntax.
 func main() {
 	// The addition expression is evaluated before printing; Println adds a newline.
 	fmt.Println(2 + 3)
 }
 ```
 
-## 2. Set up an observation you can interpret
-
-Run the unchanged program from the repository root:
+`package main` marks an executable package. The import gives the program
+access to `fmt`. After initialization, Go calls `main`. Inside its braces,
+`2 + 3` produces a sum. `fmt.Println` prints that value and ends the line.
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/001-read-expression/main.go
-run_status=$?
-printf 'exit status: %s\n' "$run_status"
+go run ./lessons/001-read-expression/main.go
 ```
 
-Expect stdout `5\n`, empty stderr, and exit status 0. Here `\n` denotes a
-newline byte. The shell prints the separate `exit status:` line. Capture
-`$?` immediately after `go run` so it still describes that process.
+```text
+5
+```
 
-`package main` identifies an executable package, and the import makes `fmt`
-available. After initialization, execution enters `main`. Inside the braces,
-addition evaluates the operands `2` and `3`. `fmt.Println` receives their
-sum, prints `5`, and adds the newline.
+If you have work to protect, see the [practice options](README.md#create-a-disposable-practice-checkout) before editing.
 
-**Optional variation.** In a [disposable copy](README.md#create-a-disposable-practice-checkout),
-edit only the right operand from `3` to `4` in the same file. From that
-copy's root, repeat the command. Predict `6\n`, empty stderr, and status 0.
-Return to the unchanged original root and repeat the command once more.
-It should still print `5\n` with empty stderr and status 0.
+**Try it.** Change the right operand from `3` to `4`. Predict the sum,
+save the file and run the same command. You should see `6`.
 
-## 3. A name supplies a value at two reads
+## 2. Read a variable twice
 
-Find the two reads in [the named-value program](../lessons/002-name-value/main.go). These are separate **extracts** from its body; surrounding comments and envelope are omitted:
+Open the [named-value program](../lessons/002-name-value/main.go).
+These two extracts show where the variable gets its value and where Go reads it.
 
 ```go
 	var n = 2
@@ -72,103 +55,103 @@ Find the two reads in [the named-value program](../lessons/002-name-value/main.g
 	fmt.Println(n + n)
 ```
 
-The declaration introduces a variable named `n` and initializes it with `2`. In the expression on the next executable line, each occurrence of `n` reads that variable's value. The trace is therefore: initialize `n` to `2`; read `2` for the left operand; read `2` for the right operand; add to get `4`; print `4` and a newline.
-
-Do not describe this as textual substitution. The declaration creates a named variable; it does not instruct a text editor to replace every letter `n` with a digit. Naming lets multiple expression locations refer to the chosen value. No reassignment, pointers, or shared-storage experiment is needed to establish that point.
-
-**Predict first:** the disposable hypothetical edit changes only the initializer from `2` to `5`. Both reads then obtain `5`, so the addition produces `10`, not `7`. Run:
+Each occurrence of `n` reads the same variable. What sum do you expect?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/002-name-value/main.go
-run_status=$?
-printf 'exit status: %s\n' "$run_status"
+go run ./lessons/002-name-value/main.go
 ```
 
-The unchanged baseline prints `4\n`; the controlled copy prints `10\n`. Both should have empty standard error and status 0. The unchanged baseline recheck should again print `4\n`.
+```text
+4
+```
 
-## 4. Read the operands, not just the operator
+**Try it.** Change the initializer from `2` to `5`. Both reads now give
+`5`, so the program prints `10`.
 
-### Text: the same plus sign, a different operation
+## 3. Join two strings
 
-Inspect [the string operands](../lessons/003-concatenate-strings/main.go). Extract:
+Read this line from the [string program](../lessons/003-concatenate-strings/main.go).
 
 ```go
 	fmt.Println("a" + "b")
 ```
 
-Here the operands are string literals, not numbers. For strings, `+` concatenates byte sequences: the bytes of the left string followed by the bytes of the right string. The quotes delimit the source literals; they are not part of the resulting text. The trace is `"a"` followed by `"b"`, producing `"ab"`, then printing the two letters and a newline. There is no inserted space and no numeric conversion.
-
-**Predict first:** change only `"b"` to `"c"` in a disposable hypothetical edit. The left bytes stay fixed, and the right bytes change; expect `ac\n` instead of baseline `ab\n`.
+With string operands, `+` joins the bytes of the left string to those of
+the right string, in that order. Will you see the quotes or a space?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/003-concatenate-strings/main.go
-run_status=$?
-printf 'exit status: %s\n' "$run_status"
+go run ./lessons/003-concatenate-strings/main.go
 ```
 
-Both cases should exit 0 with empty standard error. This example establishes concatenation, not indexing, character processing, or the rules for converting numbers to text.
+```text
+ab
+```
 
-### Comparison: a value, not a branch
+The quotes mark the boundaries of each literal in the source. The strings
+contain just the two letters between them. **Try it.** Change `"b"` to
+`"c"`. The first letter stays the same and the program prints `ac`.
 
-The [integer comparison](../lessons/004-compare-values/main.go) program contains this extract:
+## 4. Print a comparison
+
+Read the expression in the [integer comparison](../lessons/004-compare-values/main.go).
 
 ```go
 	fmt.Println(2 < 3)
 ```
 
-The comparison asks whether the left value is less than the right value. It produces the boolean value `true`. `Println` then prints that value and a newline. Nothing here chooses between branches: there is no `if` statement. A condition can itself be a value passed to printing.
-
-**Predict first:** changing only the left operand from `2` to `4` is a disposable hypothetical edit. The comparison becomes false, so output changes from `true\n` to `false\n`. False is a perfectly successful result, not an error status.
+The operator `<` asks whether its left operand is less than its right
+operand. What value answers that question for these two numbers?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/004-compare-values/main.go
-run_status=$?
-printf 'exit status: %s\n' "$run_status"
+go run ./lessons/004-compare-values/main.go
 ```
 
-Both versions should exit 0 with empty standard error.
+```text
+true
+```
 
-## 5. Division makes the operand distinction unavoidable
+**Try it.** Change the left operand from `2` to `4`. The program prints
+`false` and finishes successfully. Both `true` and `false` are boolean
+values you can print directly.
 
-Inspect [the division expression](../lessons/005-divide-literals/main.go). Extract:
+## 5. Divide integer and floating-point constants
+
+Open the [division program](../lessons/005-divide-literals/main.go).
 
 ```go
 	fmt.Println(5 / 2)
 ```
 
-A familiar mathematical fraction can mislead you here. Both literals are integer constants, so this is integer division. Integer division truncates toward zero. For these positive operands, the quotient is `2`: the fractional part is discarded by the division, not hidden later by printing. `Println` receives the result `2`, so baseline output is `2\n`.
-
-Now predict a **disposable hypothetical edit**: change only `5` to `5.0`. Although those spellings describe the same mathematical magnitude, they have different constant kinds. The resulting floating constant expression retains the fractional result `2.5`; output is `2.5\n`. The denominator and `/` did not change. This isolates why operator spelling alone is insufficient to predict a result.
+Both operands are integer constants. Integer division truncates the
+quotient toward zero. What value does the printer receive?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/005-divide-literals/main.go
-run_status=$?
-printf 'exit status: %s\n' "$run_status"
+go run ./lessons/005-divide-literals/main.go
 ```
 
-Both cases should exit 0 with empty standard error. Do not generalize this constant example into “all numeric types mix automatically.” Explicit types, conversions, and overflow experiments are outside this chapter's boundary. The important result is narrower: operand kinds help determine division semantics.
+```text
+2
+```
 
-## 6. Compare predictions with observations
+**Try it.** Change only `5` to `5.0`. The floating-point constant makes
+this a floating-point division. Its result includes the fractional part,
+so the program prints `2.5`.
 
-The specified replays produced the following results, including unchanged-baseline rechecks. Here `\n` represents a newline; every listed case had empty standard error and status 0.
+## Compare your predictions
 
-| Expression and source | Baseline stdout | Only disposable hypothetical edit | Changed stdout | Baseline recheck |
-| --- | --- | --- | --- | --- |
-| [integer addition](../lessons/001-read-expression/main.go) | `5\n` | operand `3` → `4` | `6\n` | `5\n` |
-| [reading `n` twice](../lessons/002-name-value/main.go) | `4\n` | initializer `2` → `5` | `10\n` | `4\n` |
-| [string concatenation](../lessons/003-concatenate-strings/main.go) | `ab\n` | `"b"` → `"c"` | `ac\n` | `ab\n` |
-| [integer comparison](../lessons/004-compare-values/main.go) | `true\n` | left operand `2` → `4` | `false\n` | `true\n` |
-| [integer division](../lessons/005-divide-literals/main.go) | `2\n` | numerator `5` → `5.0` | `2.5\n` | `2\n` |
-
-These observations support the predictions; a run alone does not establish a universal language rule. Consult the installed Go specification’s expressions section for language guarantees and `go doc fmt.Println` for printing behavior. Implementation internals are a separate evidence category.
-
-There are no test targets or test-name selectors in these five examples: these are file-based program runs, not assertion tests. None of the prescribed variants should fail compilation, be rejected by vet, fail an assertion, panic, block indefinitely, or report a race. Those outcomes are distinct, not interchangeable meanings of “failed.” A compile failure prevents program execution; a panic is a runtime failure; a timeout may reflect setup or blocking rather than a wrong value. Do not accept any nonzero status as confirmation of an expected result. Investigate unexpected failures without modifying the baseline. Tool diagnostic wording, paths, and timings are not portable expected output.
+| Source | Original value | Change one input | Changed value |
+| --- | --- | --- | --- |
+| [Integer addition](../lessons/001-read-expression/main.go) | `5` | Right operand `3` → `4` | `6` |
+| [Reading `n` twice](../lessons/002-name-value/main.go) | `4` | Initializer `2` → `5` | `10` |
+| [String concatenation](../lessons/003-concatenate-strings/main.go) | `ab` | `"b"` → `"c"` | `ac` |
+| [Integer comparison](../lessons/004-compare-values/main.go) | `true` | Left operand `2` → `4` | `false` |
+| [Integer division](../lessons/005-divide-literals/main.go) | `2` | Numerator `5` → `5.0` | `2.5` |
 
 ## Check your understanding
 
-1. **Why does changing [the initializer of `n`](../lessons/002-name-value/main.go) change both operands?** Both occurrences read the same initialized variable. The edit changes the value available to both reads, not just one printed digit.
-2. **Does [printing `false`](../lessons/004-compare-values/main.go) mean the command failed?** No. It is the correct boolean result of the changed comparison; printing it still exits successfully. A result value and an exit status answer different questions.
-3. **In [the division program](../lessons/005-divide-literals/main.go), is the fraction lost during printing?** No. Integer division already produced `2`. Changing the numerator's literal kind changes the division result before printing.
-4. **Why rerun the unchanged baseline?** It checks that the original result remains reproducible and that the controlled edit stayed isolated. It complements, rather than replaces, tracing the operands to explain the result.
+1. **Why does changing [the initializer of `n`](../lessons/002-name-value/main.go) change both operands?** Both occurrences read the same variable.
+2. **Does [printing `false`](../lessons/004-compare-values/main.go) mean the command failed?** No. The comparison produced that boolean value and the program printed it successfully.
+3. **Where did the fraction go in [the division program](../lessons/005-divide-literals/main.go)?** Integer division produced `2` before printing began.
+4. **How can `+` produce a number in one program and text in another?** Its operands determine the operation. With two integers it adds. With two strings it concatenates.
 
-You can now read outward from operands to a value and then to output. Next, [Types, constants, and conversions](02-types-constants-conversions.md) develops the distinctions that the division example has made visible.
+Next, [Types, constants, and conversions](02-types-constants-conversions.md) asks when a value must fit a particular type.
