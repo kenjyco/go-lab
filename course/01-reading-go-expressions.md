@@ -11,23 +11,32 @@ or the right folder, see the [first-program instructions](../OPERATORS-GUIDE.md#
 ## 1. Add two numbers
 
 Open the [addition program](../lessons/001-read-expression/main.go).
-Here is the complete file. What value will reach `fmt.Println`?
+`package main` identifies the executable package. `import "fmt"` makes
+Go's standard-library `fmt` package available in this file.
+
+`func main()` declares the program's entry function. Go calls it after
+program initialization. The braces `{` and `}` enclose its body.
+[Program execution in the Go specification](https://go.dev/ref/spec#Program_execution)
+
+Inside the body, `fmt.Println(2 + 3)` calls a function. Its one argument
+is the expression `2 + 3`. The numbers `2` and `3` are the operands,
+and the operator `+` adds them.
+
+`go run` compiles and runs the program you name. Here is the complete file.
 
 ```go
 package main
 
 import "fmt"
 
-// After initialization, execution enters main.
 func main() {
-	// The addition expression is evaluated before printing; Println adds a newline.
 	fmt.Println(2 + 3)
 }
 ```
 
-`package main` marks an executable package. The import gives the program
-access to `fmt`. After initialization, Go calls `main`. Inside its braces,
-`2 + 3` produces a sum. `fmt.Println` prints that value and ends the line.
+**Predict.** What value does the expression supply to `fmt.Println`?
+Check your prediction by running the program from the repository root
+containing `go.mod` and `lessons/`. [Go command reference](https://pkg.go.dev/cmd/go#hdr-Compile_and_run_Go_program)
 
 ```sh
 go run ./lessons/001-read-expression/main.go
@@ -37,10 +46,32 @@ go run ./lessons/001-read-expression/main.go
 5
 ```
 
-If you have work to protect, see the [practice options](README.md#create-a-disposable-practice-checkout) before editing.
+`fmt.Println` prints the resulting value and ends the line with a newline.
+[`fmt.Println` reference](https://pkg.go.dev/fmt#Println)
 
-**Try it.** Change the right operand from `3` to `4`. Predict the sum,
-save the file and run the same command. You should see `6`.
+**Try it.** To try the edit locally, see the [practice options](README.md#create-a-disposable-practice-checkout).
+Replace the right operand `3` with `4` on the same line.
+
+**Original line**
+
+```go
+fmt.Println(2 + 3)
+```
+
+**Replacement line**
+
+```go
+fmt.Println(2 + 4)
+```
+
+What do you predict the new program will print, and why?
+If you made the edit, save the file and run the same command again.
+
+```text
+6
+```
+
+The operands are now `2` and `4`, so addition produces `6`.
 
 ## 2. Read a variable twice
 
@@ -149,9 +180,20 @@ so the program prints `2.5`.
 
 ## Check your understanding
 
-1. **Why does changing [the initializer of `n`](../lessons/002-name-value/main.go) change both operands?** Both occurrences read the same variable.
-2. **Does [printing `false`](../lessons/004-compare-values/main.go) mean the command failed?** No. The comparison produced that boolean value and the program printed it successfully.
-3. **Where did the fraction go in [the division program](../lessons/005-divide-literals/main.go)?** Integer division produced `2` before printing began.
-4. **How can `+` produce a number in one program and text in another?** Its operands determine the operation. With two integers it adds. With two strings it concatenates.
+1. **Question** Why does changing [the initializer of `n`](../lessons/002-name-value/main.go) change both operands?
+
+   **Answer** Both occurrences read the same variable.
+
+2. **Question** Does [printing `false`](../lessons/004-compare-values/main.go) mean the command failed?
+
+   **Answer** No. The comparison produced that boolean value and the program printed it successfully.
+
+3. **Question** Where did the fraction go in [the division program](../lessons/005-divide-literals/main.go)?
+
+   **Answer** Integer division produced `2` before printing began.
+
+4. **Question** How can `+` produce a number in one program and text in another?
+
+   **Answer** Its operands determine the operation. With two integers it adds. With two strings it concatenates.
 
 Next, [Types, constants, and conversions](02-types-constants-conversions.md) asks when a value must fit a particular type.
