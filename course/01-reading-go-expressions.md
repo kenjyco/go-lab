@@ -76,17 +76,15 @@ The operands are now `2` and `4`, so addition produces `6`.
 ## 2. Read a variable twice
 
 Open the [named-value program](../lessons/002-name-value/main.go).
-These two extracts show where the variable gets its value and where Go reads it.
+The declaration gives the variable `n` its initial value. The next line
+reads that same variable twice.
 
 ```go
 	var n = 2
-```
-
-```go
 	fmt.Println(n + n)
 ```
 
-Each occurrence of `n` reads the same variable. What sum do you expect?
+**Predict.** What sum will the original program print?
 
 ```sh
 go run ./lessons/002-name-value/main.go
@@ -96,19 +94,43 @@ go run ./lessons/002-name-value/main.go
 4
 ```
 
-**Try it.** Change the initializer from `2` to `5`. Both reads now give
-`5`, so the program prints `10`.
+**Try it.** Replace just the declaration in your practice copy.
+
+**Original line**
+
+```go
+	var n = 2
+```
+
+**Replacement line**
+
+```go
+	var n = 5
+```
+
+What will the program print now? Why does changing one initializer affect
+both operands of `n + n`?
+
+Expected output after the edit
+
+```text
+10
+```
+
+Both reads now supply `5` to the same addition. The print expression stays
+`n + n`.
 
 ## 3. Join two strings
 
-Read this line from the [string program](../lessons/003-concatenate-strings/main.go).
+With two string operands, `+` joins (concatenates) the strings. Read the
+expression in the [string program](../lessons/003-concatenate-strings/main.go).
 
 ```go
 	fmt.Println("a" + "b")
 ```
 
-With string operands, `+` joins the bytes of the left string to those of
-the right string, in that order. Will you see the quotes or a space?
+**Predict.** What will you see on the terminal? Will the line include
+quotation marks or a space between the letters?
 
 ```sh
 go run ./lessons/003-concatenate-strings/main.go
@@ -118,20 +140,45 @@ go run ./lessons/003-concatenate-strings/main.go
 ab
 ```
 
-The quotes mark the boundaries of each literal in the source. The strings
-contain just the two letters between them. **Try it.** Change `"b"` to
-`"c"`. The first letter stays the same and the program prints `ac`.
+The quotes delimit each string literal in the source. Joining the strings
+places the two letters side by side.
+
+**Try it.** Replace the print line in your practice copy.
+
+**Original line**
+
+```go
+	fmt.Println("a" + "b")
+```
+
+**Replacement line**
+
+```go
+	fmt.Println("a" + "c")
+```
+
+Which part of the output will stay the same, and which will change?
+
+Expected output after the edit
+
+```text
+ac
+```
+
+Only the second string changed. Concatenation keeps the operands in order,
+so `a` still comes first and `c` follows it.
 
 ## 4. Print a comparison
 
-Read the expression in the [integer comparison](../lessons/004-compare-values/main.go).
+The operator `<` asks whether the left value is less than the right value.
+The answer is a boolean, either `true` or `false`. Read the expression in
+the [integer comparison](../lessons/004-compare-values/main.go).
 
 ```go
 	fmt.Println(2 < 3)
 ```
 
-The operator `<` asks whether its left operand is less than its right
-operand. What value answers that question for these two numbers?
+**Predict.** Which boolean will this comparison print?
 
 ```sh
 go run ./lessons/004-compare-values/main.go
@@ -141,20 +188,41 @@ go run ./lessons/004-compare-values/main.go
 true
 ```
 
-**Try it.** Change the left operand from `2` to `4`. The program prints
-`false` and finishes successfully. Both `true` and `false` are boolean
-values you can print directly.
+**Try it.** In your practice copy, change the left operand on the print line.
+
+**Original line**
+
+```go
+	fmt.Println(2 < 3)
+```
+
+**Replacement line**
+
+```go
+	fmt.Println(4 < 3)
+```
+
+How does the new left operand change the truth of the comparison?
+
+Expected output after the edit
+
+```text
+false
+```
+
+Four is greater than three, so `4 < 3` evaluates to `false`. The program
+successfully prints that boolean value.
 
 ## 5. Divide integer and floating-point constants
 
-Open the [division program](../lessons/005-divide-literals/main.go).
+The [division program](../lessons/005-divide-literals/main.go) divides
+two integer constants. Integer division truncates the quotient toward zero.
 
 ```go
 	fmt.Println(5 / 2)
 ```
 
-Both operands are integer constants. Integer division truncates the
-quotient toward zero. What value does the printer receive?
+**Predict.** What value does `5 / 2` produce before printing begins?
 
 ```sh
 go run ./lessons/005-divide-literals/main.go
@@ -164,9 +232,32 @@ go run ./lessons/005-divide-literals/main.go
 2
 ```
 
-**Try it.** Change only `5` to `5.0`. The floating-point constant makes
-this a floating-point division. Its result includes the fractional part,
-so the program prints `2.5`.
+**Try it.** In your practice copy, replace only the numerator on this line.
+
+**Original line**
+
+```go
+	fmt.Println(5 / 2)
+```
+
+**Replacement line**
+
+```go
+	fmt.Println(5.0 / 2)
+```
+
+The operator and denominator stay the same. What quotient do you expect
+with `5.0` as the numerator?
+
+Expected output after the edit
+
+```text
+2.5
+```
+
+`5.0` is a floating-point constant, so this division produces a
+floating-point constant and keeps the fractional part. `fmt.Println`
+receives the result of that arithmetic.
 
 ## Compare your predictions
 
