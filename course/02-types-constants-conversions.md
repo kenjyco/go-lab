@@ -4,106 +4,168 @@
 
 ## Prerequisites and destination
 
-Bring the preceding chapter’s distinction between an expression and its printed result: you should recognize literal values, named values, comparisons, and integer versus floating-point division. You should also be able to read a small `main` function and run one supplied Go file. Here we ask a new question: **when does a value acquire a type, and what does that type permit?**
+From Chapter 01, bring the distinction between an expression and its printed result. You should be able to read literals, named values, comparisons, and integer and floating-point division in a small `main` function, and run the file.
 
-An explicit variable type constrains an initializer; omitting that type still produces a typed variable. Constants can postpone a representation decision, but assignment eventually checks a destination. An explicitly typed constant keeps its type, and a conversion can explicitly request another one.
+**When does a value acquire or require a type, and what does that type permit?**
 
-The examples deliberately print very little. Identical output does not imply identical typing rules. Our task is to explain why each program reaches printing—or why compilation prevents execution altogether.
+A variable always has a type. If you write the type, it constrains what can initialize the variable. If you omit it, Go infers the type. An untyped constant can initialize variables of different types where its value is representable and assignment is allowed. A typed constant keeps its type, but an explicit conversion can produce an expression of another type when Go permits it.
+
+Go checks these rules before running the program. Two programs can print the same number for different reasons; an invalid declaration can prevent printing altogether.
 
 ## Read and run
 
-Use Go 1.27 or newer and run the commands from the folder containing
-`go.mod`. For each file, predict both what it prints and why the
-declaration allows that value.
+Use Go 1.27 or newer. Run each command from the repository root containing `go.mod` and `lessons/`. The excerpts show the relevant lines inside `main`; the linked full files include the surrounding code.
 
-If you try a change that should fail to compile, use a separate
-[practice copy](README.md#create-a-disposable-practice-checkout). A rejected
-build never starts the program. It produces no program stdout, reports a
-compiler diagnostic on stderr and exits nonzero. Read the diagnostic for
-the specific type error. A missing Go command, a wrong directory or another
-setup failure can also give a nonzero exit. For precise checks, see the
-[operators guide](../OPERATORS-GUIDE.md#recognize-intended-failures).
+Read each version before checking its prediction. Run the original first. Then, in a separate [practice copy](README.md#create-a-disposable-practice-checkout), swap the labeled original line for its replacement and repeat the command from that copy's root.
+
+A compiler rejection means the program never starts: there is no program stdout, the diagnostic goes to stderr, and the command exits nonzero. The diagnostics below show the observed message text without source coordinates; wording can vary with the Go version. A missing Go command or a wrong directory can also cause a nonzero exit. For help telling these apart, see the [operators guide](../OPERATORS-GUIDE.md#recognize-intended-failures).
 
 ## 1. A declared type is a constraint, not a display preference
 
-Look at [the declaration of `n`](../lessons/006-explicit-variable-types/main.go). This is an extract, with surrounding code omitted:
+In the [explicit-type program](../lessons/006-explicit-variable-types/main.go), `int8` is the declared type of `n`, and `2` is its initializer.
 
 ```go
 	var n int8 = 2
 	fmt.Println(n)
 ```
 
-**Predict:** Does the literal need to have been declared `int8` elsewhere? What will be printed?
+**Predict.** Can the literal initialize `n` without being explicitly typed as `int8`? What do you expect the original program to print?
 
 ```sh
 go run ./lessons/006-explicit-variable-types/main.go
 ```
 
+Original output
+
 ```text
 2
 ```
 
-The integer constant `2` is acceptable in this context because it is representable in the destination type `int8`. The declaration does not merely ask the printer to show a value a certain way; it makes `n` an `int8` variable.
+The untyped integer constant `2` is representable in `int8`. The declaration makes `n` an `int8` variable; it is not an instruction to the printer.
 
-**Try it in a copy.** Change only the declared type from `int8` to `bool`. Keep the initializer `2` and the print unchanged. Predict before repeating the command: this fails compilation. Boolean values are `true` and `false`; an integer constant is not assignable to `bool`. The program does not start, so there is no printed `2`, no runtime panic, and no conversion from a number to a truth value.
+**Try it.** Change only the declared type.
 
-As a reference, the Go specification lists these numeric families: signed integers `int8`, `int16`, `int32`, `int64`, `int`; unsigned integers `uint8`, `uint16`, `uint32`, `uint64`, `uint`, `uintptr`; floating-point types `float32`, `float64`; and complex types `complex64`, `complex128`. Their widths and permitted operations follow the numeric-type rules. This list is not permission to mix distinct numeric types implicitly, and `uintptr` does not introduce pointer arithmetic. We will test one compatibility question here, not each family.
+**Original line**
+
+```go
+	var n int8 = 2
+```
+
+**Replacement line**
+
+```go
+	var n bool = 2
+```
+
+Can the same initializer be used for `bool`? Will the program print a different value, or does a rule stop it before printing?
+
+Observed compiler diagnostic after the edit
+
+```text
+cannot use 2 (untyped int constant) as bool value in variable declaration
+```
+
+The `bool` type has values `true` and `false`. This declaration does not turn `2` into a truth value. The compiler rejects it before the program can print or panic.
+
+As a reference, the [numeric types](https://go.dev/ref/spec#Numeric_types) include signed integers `int8`, `int16`, `int32`, `int64`, `int`; unsigned integers `uint8`, `uint16`, `uint32`, `uint64`, `uint`, `uintptr`; floating-point types `float32`, `float64`; and complex types `complex64`, `complex128`. The spec describes their widths and operations. This example checks one kind of compatibility, not every family: distinct numeric types do not mix implicitly, and `uintptr` does not provide pointer arithmetic.
 
 ## 2. Inference chooses a type; it does not remove typing
 
-Now read [default type inference](../lessons/007-default-variable-type/main.go). The declaration is `var n = 2`. The program uses `fmt.Printf("%T\n", n)` to print the type of `n` on its own line.
+The [default-type program](../lessons/007-default-variable-type/main.go) omits a type on the declaration. In the print line, `%T` reports the type of `n` rather than its value, and `\n` ends the line. This is just a way to observe the inferred type.
 
-**Predict:** Will the result be `int8`, `int`, or an untyped value?
+```go
+	var n = 2
+	fmt.Printf("%T\n", n)
+```
+
+**Predict.** Will the original print `int8`, `int`, or an untyped value?
 
 ```sh
 go run ./lessons/007-default-variable-type/main.go
 ```
 
+Original output
+
 ```text
 int
 ```
 
-Trace the decision: the initializer is an untyped integer constant; this variable declaration supplies no explicit destination type; the default type is therefore `int`. From that point, `n` is a typed variable. “Inferred” describes how its type was selected, not a weaker kind of variable.
+Without a declared destination type, the untyped integer initializer supplies its default type, `int`.
 
-**Try it.** Change the initializer from `2` to `2.5`. What type will you see
-when you run it again?
+**Try it.** Give the declaration a floating-point literal instead.
+
+**Original line**
+
+```go
+	var n = 2
+```
+
+**Replacement line**
+
+```go
+	var n = 2.5
+```
+
+What type will the same print line report now? What about the initializer guides that choice?
+
+Expected output after the edit
 
 ```text
 float64
 ```
 
-That initializer is an untyped floating-point constant, whose default type here is `float64`. We changed the declaration’s input and thus the inferred type; we did not make an existing variable switch types during execution.
-
-These declarations show two routes to a typed variable: a declared destination can accept a compatible constant, while an omitted destination causes the declaration to choose a default type.
+The untyped floating-point initializer defaults to `float64`. We changed the type chosen at declaration, not the type of a variable during execution. In both versions, `n` has a type.
 
 ## 3. Exact constant arithmetic can precede storage
 
-To see why timing matters, read [constant arithmetic](../lessons/008-constant-computation/main.go). Extract:
+In the [constant-arithmetic program](../lessons/008-constant-computation/main.go), `const` names a fixed value. Follow the two uses of `k` in the print expression.
 
 ```go
 	const k = 100000000000000000000
 	fmt.Println(k - k + 1)
 ```
 
-**Predict:** Must the large value first fit in an `int` before subtraction can happen?
+**Predict.** What should the original print? Must the large value first fit in an `int` for that expression to work?
 
 ```sh
 go run ./lessons/008-constant-computation/main.go
 ```
 
+Original output
+
 ```text
 1
 ```
 
-Trace the expression as constant arithmetic: both occurrences of `k` denote the same exact integer constant; subtraction yields zero; adding one yields the constant one. The final small result can be passed to the printing operation. There is no runtime integer variable holding the enormous initializer along the way.
+Both occurrences of `k` denote the same exact integer constant. Subtraction gives zero and adding one gives the constant `1`, which fits in the default `int` when passed to `fmt.Println`. No runtime variable has to hold the large initializer along the way.
 
-**Try it in a copy.** Replace only `const` with `var`. Keep both the initializer and the expression unchanged. Now the declaration must create a typed variable. With no explicit type, it selects `int`, and that initializer cannot be represented as an `int`. Compilation fails before subtraction or printing can execute.
+**Try it.** Keep the number and the print expression unchanged. Replace `const` with `var`.
 
-This failure is not runtime overflow followed by cancellation. The later `k - k` cannot rescue an invalid declaration. Conversely, the successful constant case promises neither unlimited-size runtime integers nor unlimited compiler resources. It demonstrates exact constant computation within the language’s constant rules, not arbitrary-precision storage for ordinary variables.
+**Original line**
+
+```go
+	const k = 100000000000000000000
+```
+
+**Replacement line**
+
+```go
+	var k = 100000000000000000000
+```
+
+Which type would the variable declaration choose? Can it hold the initializer, or will the compiler reject the declaration before subtraction?
+
+Observed compiler diagnostic after the edit
+
+```text
+cannot use 100000000000000000000 (untyped int constant) as int value in variable declaration (overflows)
+```
+
+With `var`, the initializer has to fit the inferred type `int` at the declaration. It does not, so subtraction never executes. This is not runtime overflow followed by cancellation. The constant case shows exact computation, not unlimited runtime integers or unlimited compiler resources.
 
 ## 4. Destination representability is a boundary check
 
-Read [the `int8` boundary](../lessons/009-constant-representability/main.go). Extract:
+In the [`int8` boundary program](../lessons/009-constant-representability/main.go), the initializer of `n` comes from the constant `k`. A value is representable in `int8` if it can be expressed there exactly; the integer range is −128 through 127 inclusive.
 
 ```go
 	const k = 127
@@ -111,25 +173,47 @@ Read [the `int8` boundary](../lessons/009-constant-representability/main.go). Ex
 	fmt.Println(n)
 ```
 
-**Predict:** Which declaration forces the value to fit a particular integer range?
+**Predict.** Which declaration requires the value to fit a particular range? What will the original print?
 
 ```sh
 go run ./lessons/009-constant-representability/main.go
 ```
 
+Original output
+
 ```text
 127
 ```
 
-The first declaration leaves `k` untyped. The second requires its value to be representable in `int8`, whose range is −128 through 127 inclusive. It passes at the upper boundary.
+The first declaration leaves `k` untyped. The declaration of `n` checks whether its value fits `int8`. The original passes at the upper boundary.
 
-**Try it in a copy.** Change only `127` to `128`. Predict the phase of failure as well as the result. The repeated command fails compilation because 128 is not representable as `int8`. It does not print a wrapped negative number, and it does not panic after starting.
+**Try it.** Increase only the constant by one.
 
-This connects the previous two sections: postponing a type choice for a constant does not abolish constraints. Once a destination requires a representation, the value must fit. Untyped constants can serve different destination types only where the relevant assignment rules permit them.
+**Original line**
+
+```go
+	const k = 127
+```
+
+**Replacement line**
+
+```go
+	const k = 128
+```
+
+Does the edited program reach the print line? Which declaration or check decides?
+
+Observed compiler diagnostic after the edit
+
+```text
+cannot use k (untyped int constant 128) as int8 value in variable declaration (overflows)
+```
+
+The untyped constant `128` is valid on its own; it is the `int8` initialization that fails. There is no wrapped negative result or runtime panic. Leaving a constant untyped postpones the choice of type; it does not remove the destination's constraints.
 
 ## 5. Fitting numerically is not enough for a typed constant
 
-Trace [the assignment of a typed constant](../lessons/010-typed-constants/main.go). Extract:
+Read the [typed-constant exercise](../lessons/010-typed-constants/main.go). As in the last example, `n` has a declared type and takes its initial value from `k`. This time the destination is `int64`.
 
 ```go
 	const k = 2
@@ -137,55 +221,112 @@ Trace [the assignment of a typed constant](../lessons/010-typed-constants/main.g
 	fmt.Println(n)
 ```
 
-**Predict:** Is the absence of a type on `k` important, even though two is small?
+**Predict.** What will the original print? Does the absence of a type on `k` matter to the initialization?
 
 ```sh
 go run ./lessons/010-typed-constants/main.go
 ```
 
+Original output
+
 ```text
 2
 ```
 
-The untyped constant is assignable to `int64` because its value is representable there.
+In the original, `k` is untyped and assignable to `int64` because its value is representable there.
 
-**Try it in a copy.** Change only the first declaration to `const k int8 = 2`. The repeated command fails compilation. Two still fits both integer types, but the expression `k` now has type `int8`. It does not automatically become `int64` just because the destination is wider.
+**Try it.** Give `k` an explicit type without changing its value.
 
-Compare this with the `int8` overflow. There, an untyped constant failed a representability check. Here, the value is small enough, but an explicitly typed constant fails direct assignment to a different numeric type. “It fits” and “it is assignable” are not interchangeable explanations. Constant means the value is fixed; it does not mean the expression has no type.
+**Original line**
+
+```go
+	const k = 2
+```
+
+**Replacement line**
+
+```go
+	const k int8 = 2
+```
+
+The number fits both integer types. Is that enough to let `k` initialize `n` after the edit? Which rule would you check?
+
+Observed compiler diagnostic after the edit
+
+```text
+cannot use k (constant 2 of type int8) as int64 value in variable declaration
+```
+
+Here `k` has type `int8`. The wider destination does not automatically turn it into `int64`. Unlike the previous failure, the number is not too large: the typed expression is not directly assignable. A constant has a fixed value, but it need not be untyped.
 
 ## 6. Conversion makes the requested type explicit
 
-Read [an explicit conversion](../lessons/011-explicit-conversion/main.go). The key declaration, as an extract, is:
+In the [explicit-conversion program](../lessons/011-explicit-conversion/main.go), the initializer uses `int64(k)`. The parentheses look like a call, but `int64` names a type, not a function.
 
 ```go
+	const k int8 = 2
 	var n int64 = int64(k)
+	fmt.Println(n)
 ```
 
-The complete source declares `const k int8 = 2` before this line. **Predict:** Does the initializer still present an `int8` expression to the variable declaration?
+**Predict.** What type does the initializer present to the variable declaration? What will the original print?
 
 ```sh
 go run ./lessons/011-explicit-conversion/main.go
 ```
 
+Original output
+
 ```text
 2
 ```
 
-Work through the types: `k` is an `int8` constant; `int64(k)` explicitly converts it to an `int64` constant while preserving the value two; that result can initialize the `int64` variable. The original `k` retains its own type.
+Trace the types: `k` is an `int8` constant; `int64(k)` produces an `int64` constant with the same value; that result initializes `n`. The conversion changes neither the declaration nor the type of `k`. Its effect here follows from the constant-expression rules, not from running a function body.
 
-Although the parentheses resemble a call, `int64` names a type here. This is a conversion expression, not a function call. Its effect in this example is established by the conversion and constant-expression rules, not by a function body running.
+**Try it.** Use `k` directly instead of converting it.
 
-**Try it in a copy.** Remove only the `int64(...)` conversion, assigning `k` directly. The repeated command fails compilation because `k` still has type `int8` and the destination has type `int64`. This controlled reversal shows exactly what the conversion contributes. It does not establish that every numeric conversion preserves values; value-changing conversions and other conversion failures are outside this experiment.
+**Original line**
+
+```go
+	var n int64 = int64(k)
+```
+
+**Replacement line**
+
+```go
+	var n int64 = k
+```
+
+Which types will the compiler compare after the edit? Will it allow the program to reach the print line?
+
+Observed compiler diagnostic after the edit
+
+```text
+cannot use k (constant 2 of type int8) as int64 value in variable declaration
+```
+
+Without the conversion, the initializer is still `int8`, and the same mismatch as in the previous example prevents execution. This edit isolates one value-preserving conversion; other numeric conversions can change values, and not every conversion is allowed.
 
 ## Comprehension checks
 
 Try answering before reading each explanation.
 
-1. **Explicit and inferred types:** Why can the same literal `2` initialize an `int8` in one source but yield an `int` variable in another? **Answer:** The [explicit destination `int8`](../lessons/006-explicit-variable-types/main.go) supplies the type and requires representability. In [`var n = 2`](../lessons/007-default-variable-type/main.go) there is no explicit destination, so the untyped integer initializer receives its default type. The literal has not acquired one universal variable type independent of context.
-2. **Constant arithmetic:** Why does changing `const` to `var` fail even though the printed expression simplifies to one? **Answer:** [Creating the variable](../lessons/008-constant-computation/main.go) requires a representable initializer first. The default `int` cannot hold that initializer; later arithmetic never executes. Constant arithmetic can instead compute the small result before storage is needed.
-3. **Representability and assignability:** Are their failures both caused by a number being too large? **Answer:** No. The [out-of-range value](../lessons/009-constant-representability/main.go), 128, exceeds `int8`’s range. In the [typed assignment](../lessons/010-typed-constants/main.go), 2 fits, but `k` has explicit type `int8`, which is not directly assignable to `int64`.
-4. **Conversion:** Does [the conversion](../lessons/011-explicit-conversion/main.go) change the declaration of `k`? **Answer:** No. It produces a converted expression with type `int64`; `k` remains an `int8` constant. Removing that expression exposes the original mismatch again.
+1. **Question** Why can the same literal `2` initialize an `int8` in one program but yield an `int` variable in another?
 
-For the language rules, read “Constants,” “Representability,” and
-“Assignability” in your installed Go specification. In the next chapter,
-follow a name through declarations, assignments and nested blocks.
+   **Answer** The [explicit destination `int8`](../lessons/006-explicit-variable-types/main.go) supplies the type and requires the value to fit. In [`var n = 2`](../lessons/007-default-variable-type/main.go) there is no explicit destination type, so Go uses the untyped integer initializer's default type. The literal does not impose one variable type in every context.
+
+2. **Question** Why does changing `const` to `var` fail even though the printed expression simplifies to one?
+
+   **Answer** [Creating the variable](../lessons/008-constant-computation/main.go) requires the initializer to fit the default `int`. It cannot, and the later arithmetic never executes. The constant expression can compute the small result without storing the large value in a variable.
+
+3. **Question** Are the representability and assignability failures both caused by a number being too large?
+
+   **Answer** No. The [out-of-range value](../lessons/009-constant-representability/main.go), 128, exceeds `int8`'s range. In the [typed assignment](../lessons/010-typed-constants/main.go), 2 fits, but the `int8` constant is not directly assignable to `int64`.
+
+4. **Question** Does [the conversion](../lessons/011-explicit-conversion/main.go) change the declaration of `k`?
+
+   **Answer** No. It produces an expression of type `int64`; `k` remains an `int8` constant. Removing the conversion exposes the original mismatch again.
+
+For the language rules, see [Constants](https://go.dev/ref/spec#Constants), [Representability](https://go.dev/ref/spec#Representability), [Assignability](https://go.dev/ref/spec#Assignability), and [Conversions](https://go.dev/ref/spec#Conversions) in the Go specification.
+
+Next, [Bindings, scope, and syntax](03-bindings-scope-and-syntax.md) follows a name through declarations, assignments, and nested blocks.
