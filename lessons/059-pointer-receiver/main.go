@@ -14,6 +14,5 @@ func main() {
 	c := Count{N: 2}
 	// Pass &c explicitly; implicit address-taking is outside this example.
 	(&c).Inc()
-	// The target now has N == 3 (or 6 when initialized to 5).
 	fmt.Println(c.N)
 }

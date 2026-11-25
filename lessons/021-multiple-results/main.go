@@ -8,7 +8,6 @@ func pair(n int) (int, int) {
 }
 
 func main() {
-	// Spec: Assignment statements initialize a from the first result, b from the second.
 	a, b := pair(2)
 	fmt.Println(a, b)
 }

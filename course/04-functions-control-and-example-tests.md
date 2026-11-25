@@ -4,185 +4,413 @@
 
 ## Prerequisites and destination
 
-Bring forward the previous chapter’s distinctions between a variable and its value, declaration and assignment, and same-block reuse and inner-block shadowing. You should also be able to read integer arithmetic and boolean comparisons. Functions and loops connect those ideas into a trace: values enter a function, results reach receiving variables, conditions select or repeat statements, and an executable example preserves an expected result.
+Bring forward the difference between declaring a variable and assigning to one, and between reusing a name in the same block and shadowing it in an inner block. You’ll use those ideas with integer arithmetic and boolean comparisons. This chapter adds three questions to your trace: What crosses a function boundary? Which statement runs next? How can a test check what a program prints?
 
 ## Read and run
 
-Use Go 1.27 or newer. Run each command from the directory containing
-`go.mod`. Before you run a file, follow each value from the call to the
-line that prints it. For a loop, write down one line for each iteration.
+Use Go 1.27 or newer. Run each command from the repository root containing `go.mod`. The excerpts omit the package and import lines; follow the accompanying links for the complete files.
 
-Try the optional changes one at a time. Use a separate
-[practice copy](README.md#create-a-disposable-practice-checkout) for the
-deliberate compiler rejection and the failing Example test.
+Try each alternative independently in a [disposable practice copy](README.md#create-a-disposable-practice-checkout). Replace the displayed original at that one location, then rerun the same command from the root of that copy.
 
 ## 1. A call transfers a value into a named computation
 
-Start with [doubling an argument](../lessons/019-function-result/main.go). Extract:
+In [doubling an argument](../lessons/019-function-result/main.go), `func` introduces a function named `double`. Inside the parentheses, `n int` declares its input parameter. The `int` after the parentheses is the result type, and `return` supplies a value to the caller. A call puts the argument in parentheses after the function name.
 
 ```go
 func double(n int) int {
-	// Spec: Return statements: n + n supplies the result to the caller.
 	return n + n
+}
+
+func main() {
+	fmt.Println(double(2))
 }
 ```
 
-Read the pieces separately: `double` names the computation; `n int` declares its parameter; the following `int` specifies one result; the body computes and returns that result. At the source’s call `double(2)`, the argument value 2 initializes the parameter. The return expression adds 2 to 2, and the caller supplies the returned 4 to `fmt.Println`.
-
-Predict before running:
+**Question** What value does `n` start with, and what value reaches `fmt.Println`?
 
 ```sh
 go run ./lessons/019-function-result/main.go
 ```
 
+**Original output**
+
 ```text
 4
 ```
 
-**Try it.** Change the call argument from 2 to 5. The same function now adds 5 to 5 and returns 10 to the caller, which prints it.
+**Answer** The argument `2` initializes `n`. The function adds `n` to itself and returns `4`; the outer call prints that result.
 
-Trace [assigning to a parameter](../lessons/020-parameter-copy/main.go). Does changing the parameter change the caller’s variable? Extract:
+Try a different argument without changing the computation.
+
+**Original line**
+
+```go
+	fmt.Println(double(2))
+```
+
+**Replacement line**
+
+```go
+	fmt.Println(double(5))
+```
+
+**Question** What does the unchanged return expression produce for this call?
+
+**Output after the edit**
+
+```text
+10
+```
+
+**Answer** Both uses of `n` now read `5`, so the caller receives and prints `10`.
+
+In [assigning to a parameter](../lessons/020-parameter-copy/main.go), `change` has no result type: it prints directly rather than returning a value. Both functions use the name `n`, so trace each occurrence to its declaration.
 
 ```go
 func change(n int) {
 	n = 5
 	fmt.Println(n)
 }
+
+// Value passing does not imply that all storage reachable from a value is independent.
+func main() {
+	var n = 2
+	change(n)
+	fmt.Println(n)
+}
 ```
 
-The caller declares its own `n` as 2, calls `change(n)`, then prints its own `n`. Predict both lines:
+**Question** What does `change` print, and what does `main` print after the call returns?
 
 ```sh
 go run ./lessons/020-parameter-copy/main.go
 ```
+
+**Original output**
 
 ```text
 5
 2
 ```
 
-The two declarations give the name `n` two different places to store a value.
+**Answer** A call assigns the argument value to the function’s own parameter. The two `n`s are distinct variables, even when they hold the same integer. See [Calls](https://go.dev/ref/spec#Calls) in the Go specification.
 
 | Event | Caller’s `n` | Parameter `n` |
 | --- | --- | --- |
 | Before call | 2 | Not yet initialized |
 | Argument assigned to parameter | 2 | 2 |
-| Function assignment | 2 | 5 |
+| Function assigns and prints | 2 | 5 |
 | Caller prints after return | 2 | No longer used here |
 
-**Try it.** Change the assignment inside `change` from 5 to 9. Which line
-will change?
+Change the assignment in the called function.
+
+**Original line**
+
+```go
+	n = 5
+```
+
+**Replacement line**
+
+```go
+	n = 9
+```
+
+**Question** Which print, if either, reads the value written by the replacement assignment?
+
+**Output after the edit**
 
 ```text
 9
 2
 ```
 
-The function assigns to its own integer parameter. The caller still has 2
-when the function returns.
+**Answer** The print in `change` reads the parameter after the assignment. The print in `main` still reads the caller’s `2`. This example copies an integer; copying a value that refers to other storage does not necessarily copy that storage.
 
 ## 2. Results have positions; assignment has phases
 
-Follow [returning a pair](../lessons/021-multiple-results/main.go). Two return positions give two receiving positions. Extract:
+In [returning a pair](../lessons/021-multiple-results/main.go), `(int, int)` declares two results. The comma in the `return` statement separates the corresponding expressions, and `:=` declares receiving variables in the same positional order.
 
 ```go
 func pair(n int) (int, int) {
 	return n, n + 1
 }
+
+func main() {
+	a, b := pair(2)
+	fmt.Println(a, b)
+}
 ```
 
-The source receives `pair(2)` with `a, b := pair(2)`. The first result initializes `a`; the second initializes `b`. Predict:
+**Question** Which returned value goes to `a`, and which goes to `b`?
 
 ```sh
 go run ./lessons/021-multiple-results/main.go
 ```
 
+**Original output**
+
 ```text
 2 3
 ```
 
-**Try it.** Change `+ 1` to `+ 2` in the return expression. The line becomes `2 4`. The first result still goes to `a`, and the second goes to `b`.
+**Answer** The first expression is `n`, giving `a` the value `2`. The second is `n + 1`, giving `b` the value `3`.
 
-Compare the destinations in [tuple assignment](../lessons/022-tuple-assignment/main.go). Here the assignment reuses both destinations. Starting with `a=2` and `b=3`, the assignment is `a, b = b, a`.
+Change only the arithmetic in the second result.
+
+**Original line**
+
+```go
+	return n, n + 1
+```
+
+**Replacement line**
+
+```go
+	return n, n + 2
+```
+
+**Question** What will the caller print with the receiving declaration unchanged?
+
+**Output after the edit**
+
+```text
+2 4
+```
+
+**Answer** The first result still goes to `a` and stays `2`. The second result, `4`, goes to `b`.
+
+The [tuple assignment program](../lessons/022-tuple-assignment/main.go) starts by declaring `a` and `b`, then uses `=` to write to those same variables. This time the values come from two expressions rather than a function with two results.
+
+```go
+	a, b := 2, 3
+	a, b = b, a
+	fmt.Println(a, b)
+```
+
+**Question** What pair is printed? In particular, which value of `a` does the right-hand `a` read?
 
 ```sh
 go run ./lessons/022-tuple-assignment/main.go
 ```
 
+**Original output**
+
 ```text
 3 2
 ```
 
-Go evaluates the right-hand values first. It reads the old `b` and `a`,
-then stores those values in `a` and `b`.
+**Answer** Both right-hand values are evaluated before either destination is written. The right side reads the old `b` (`3`) and the old `a` (`2`), so the assignment swaps them.
 
-**Try it.** Replace the tuple assignment with `a = b` on one line and
-`b = a` on the next. Now the second statement reads the value just
-assigned to `a`. The line becomes `3 3`.
+Split the write into two consecutive assignments.
+
+**Original region**
+
+```go
+	a, b = b, a
+```
+
+**Replacement region**
+
+```go
+	a = b
+	b = a
+```
+
+**Question** What value does the second statement read from `a`, and what pair will the print show?
+
+**Output after the edit**
+
+```text
+3 3
+```
+
+**Answer** The first statement has already copied `3` to `a` when the second statement reads it. Nothing saves the original `2` before that first write.
 
 ## 3. Receiving values does not always introduce every name
 
-Read [reusing a variable in `:=`](../lessons/023-mixed-short-declaration/main.go). Starting with `var a = 1`, the program uses `a, b := pair(2)` in the same block.
+In [reusing a variable in `:=`](../lessons/023-mixed-short-declaration/main.go), one name on the left is already declared in the same block. A short declaration may reuse a same-block variable with the same type if it also introduces at least one new non-blank variable.
+
+```go
+func pair(n int) (int, int) {
+	return n, n + 1
+}
+
+func main() {
+	var a = 1
+	a, b := pair(2)
+	fmt.Println(a, b)
+}
+```
+
+**Question** Which name makes this short declaration legal, and what values reach the print?
 
 ```sh
 go run ./lessons/023-mixed-short-declaration/main.go
 ```
 
+**Original output**
+
 ```text
 2 3
 ```
 
-Here `a` already exists in the same block and receives 2. The declaration
-introduces `b`, which receives 3.
+**Answer** `b` is new and gets `3`. The existing `int` variable `a` is assigned `2`; this is not shadowing, since no inner block introduces a different `a`.
 
-**Try it in a copy.** Add `var b int` immediately before the short
-declaration. Both names now exist. The compiler reports that there are no
-new variables on the left of `:=`. The command exits nonzero before the
-program can print either value.
+Declare `b` immediately before the short declaration, leaving `:=` in place.
 
-Read [discarding a result](../lessons/024-discard-result/main.go). Only one return value needs a named destination. Extract:
+**Original region**
 
 ```go
+	var a = 1
+	a, b := pair(2)
+```
+
+**Replacement region**
+
+```go
+	var a = 1
+	var b int
+	a, b := pair(2)
+```
+
+**Question** Does the modified program reach its print? Which rule decides?
+
+**Compiler diagnostic** (without source coordinates)
+
+```text
+no new variables on left side of :=
+```
+
+**Answer** Both variables already exist in the same block. With no new name, `:=` is rejected at compile time; the command exits nonzero without running the program.
+
+In [discarding a result](../lessons/024-discard-result/main.go), `_` is the blank identifier. In a receiving position, it discards that result instead of binding a readable variable.
+
+```go
+func pair(n int) (int, int) {
+	return n, n + 1
+}
+
+func main() {
 	a, _ := pair(2)
 	fmt.Println(a)
+}
 ```
+
+**Question** Which result reaches `a`, and which is discarded?
 
 ```sh
 go run ./lessons/024-discard-result/main.go
 ```
 
+**Original output**
+
 ```text
 2
 ```
 
-The blank identifier `_` discards the second result. **Try it.** Change
-the declaration to `_, a := pair(2)`. Now `a` receives the second result
-and the program prints `3`. In both declarations, `a` supplies the new
-non-blank variable.
+**Answer** `a` receives the first result, `2`. The second result, `3`, is discarded. Only `a` counts as a new name for `:=`.
+
+Swap the receiving positions without changing the call.
+
+**Original line**
+
+```go
+	a, _ := pair(2)
+```
+
+**Replacement line**
+
+```go
+	_, a := pair(2)
+```
+
+**Question** What will `a` hold now, and does the declaration still introduce a variable?
+
+**Output after the edit**
+
+```text
+3
+```
+
+**Answer** The first result is discarded and `a` receives the second. `a` still supplies the new non-blank variable, regardless of its position.
 
 ## 4. A boolean chooses a path; a loop repeatedly asks
 
-Trace [branching at zero](../lessons/025-boolean-branch/main.go). The program holds `n` at zero and tests `n > 0`. The first branch prints `nonnegative`; the else branch prints `nonpositive`.
+In [branching at zero](../lessons/025-boolean-branch/main.go), `if` executes the first block when its boolean condition is true; `else` executes the other block when it is false. Read the comparison to decide which path runs, rather than treating the printed labels as conditions.
+
+```go
+	var n = 0
+	if n > 0 {
+		fmt.Println("nonnegative")
+	} else {
+		fmt.Println("nonpositive")
+	}
+```
+
+**Question** Which comparison result do you get at zero, and which label will you see?
 
 ```sh
 go run ./lessons/025-boolean-branch/main.go
 ```
 
+**Original output**
+
 ```text
 nonpositive
 ```
 
-At zero, `n > 0` is false, so the `else` branch runs. **Try it.** Change
-`>` to `>=` and keep both labels. Zero now satisfies the condition and
-the program prints `nonnegative`.
+**Answer** `0 > 0` is false, so only the `else` block prints. The boolean selects an execution path; it does not alter the lexical boundaries of either block.
 
-Follow [a condition-only loop](../lessons/026-bounded-loop/main.go). Each iteration tests the loop condition again. The loop initializes `i := 0`, tests `i < 3`, prints `i`, and assigns `i = i + 1` in the body.
+Change the comparison while keeping both labels in place.
+
+**Original line**
+
+```go
+	if n > 0 {
+```
+
+**Replacement line**
+
+```go
+	if n >= 0 {
+```
+
+**Question** At the same starting value, which block will execute under the new comparison?
+
+**Output after the edit**
+
+```text
+nonnegative
+```
+
+**Answer** `>=` includes equality, so `0 >= 0` is true. With the labels unchanged, the different output shows that zero now takes the first path.
+
+In [a condition-only loop](../lessons/026-bounded-loop/main.go), `for` checks a boolean before each possible iteration. A true check starts the body; a false one ends the loop. Track the value used in each check separately from the value written at the end of the body.
+
+```go
+	i := 0
+	for i < 3 {
+		fmt.Println(i)
+		i = i + 1
+	}
+```
+
+**Question** What values are printed, and what value of `i` first stops the loop?
 
 ```sh
 go run ./lessons/026-bounded-loop/main.go
 ```
 
-Before observing, trace every condition check:
+**Original output**
+
+```text
+0
+1
+2
+```
+
+**Answer** Each successful check leads to a print followed by an update. The failed check at `3` never enters the body.
 
 | Value at check | `i < 3` | Body effect |
 | --- | --- | --- |
@@ -191,13 +419,23 @@ Before observing, trace every condition check:
 | 2 | true | Print 2, assign 3 |
 | 3 | false | No body execution |
 
-```text
-0
-1
-2
+Change only the comparison, keeping the update and the bound in place.
+
+**Original line**
+
+```go
+	for i < 3 {
 ```
 
-**Try it.** Change only `<` to `<=`. Predict the last line.
+**Replacement line**
+
+```go
+	for i <= 3 {
+```
+
+**Question** Which value now produces the first false check, and what is the last value printed before it?
+
+**Output after the edit**
 
 ```text
 0
@@ -206,12 +444,11 @@ Before observing, trace every condition check:
 3
 ```
 
-At 3 the body runs once more. The update takes `i` to 4, where the
-condition becomes false. Keep the update and the finite bound in place.
+**Answer** The check at `3` succeeds with `<=`, so the body prints `3` and advances `i` to `4`. The check at `4` fails.
 
 ## 5. Compact spelling must preserve the trace
 
-Trace [the three-clause loop](../lessons/027-three-clause-loop/main.go). Initialization, condition, and update now appear in the header. Extract:
+In [the three-clause loop](../lessons/027-three-clause-loop/main.go), semicolons separate the initializer, condition, and post statement. The initializer runs once. Go checks the condition before entering the body and runs the post statement after each completed body, before the next check. The `i` declared by the initializer is scoped to the `for` statement, including its body.
 
 ```go
 	for i := 0; i < 3; i = i + 1 {
@@ -219,9 +456,13 @@ Trace [the three-clause loop](../lessons/027-three-clause-loop/main.go). Initial
 	}
 ```
 
+**Question** What does the first print read, and which check ends the sequence?
+
 ```sh
 go run ./lessons/027-three-clause-loop/main.go
 ```
+
+**Original output**
 
 ```text
 0
@@ -229,34 +470,101 @@ go run ./lessons/027-three-clause-loop/main.go
 2
 ```
 
-The initializer runs once. Go checks the condition before each iteration
-and runs the post statement after each completed body. The header declares
-`i` in the scope of the `for` statement, including its body.
+**Answer** The first print reads the initialized `0`, before the first post assignment. The post assignments advance `i` until the check at `3` fails.
 
-**Try it.** Move the initializer before the loop and the update to the end
-of this simple body. The same three lines print, but `i` now belongs to
-the enclosing block. A body containing `continue` would need separate
-reasoning because it could skip an update placed at the end of the body.
+Rewrite this loop in condition-only form. Move the initializer just before the loop and the post assignment just after the print inside the body.
 
-Look at [the loop’s post statement](../lessons/028-increment-statement/main.go). The loop uses `i++`.
+**Original region**
+
+```go
+	for i := 0; i < 3; i = i + 1 {
+		fmt.Println(i)
+	}
+```
+
+**Replacement region**
+
+```go
+	i := 0
+	for i < 3 {
+		fmt.Println(i)
+		i = i + 1
+	}
+```
+
+**Question** Does the rewrite change the print sequence? Where is `i` now in scope?
+
+**Output after the edit**
+
+```text
+0
+1
+2
+```
+
+**Answer** This body still prints and then updates on every iteration, so the sequence is unchanged. Now `i` is declared in the enclosing block and is available after the loop. The rewrite is not generally equivalent when a body has a `continue`: in a three-clause loop, `continue` still leads to the post statement, whereas here it could skip the update at the end of the body.
+
+In [the increment loop](../lessons/028-increment-statement/main.go), `i++` is an increment statement: it adds one to `i` and does not produce an expression value. Its position as the post statement determines when that update happens.
+
+```go
+	for i := 0; i < 3; i++ {
+		fmt.Println(i)
+	}
+```
+
+**Question** Does the first print happen before or after the first increment? What lines will you see?
 
 ```sh
 go run ./lessons/028-increment-statement/main.go
 ```
 
+**Original output**
+
 ```text
 0
 1
 2
 ```
 
-**Try it.** Replace `i++` with `i = i + 1`. Each iteration still advances
-`i` by one, so you see the same three lines. In Go, increment is a
-statement. It updates `i` without producing an expression value.
+**Answer** The print is in the body, so it reads `0` before `i++` updates it. Each later print also precedes that iteration’s increment. The increment after printing `2` makes the next check false.
+
+Use an explicit assignment in the same post position.
+
+**Original line**
+
+```go
+	for i := 0; i < 3; i++ {
+```
+
+**Replacement line**
+
+```go
+	for i := 0; i < 3; i = i + 1 {
+```
+
+**Question** What value does the second iteration print with this post statement, and what is the full sequence?
+
+**Output after the edit**
+
+```text
+0
+1
+2
+```
+
+**Answer** The first post assignment takes `i` from `0` to `1`, so the second iteration prints `1`. Both statements update by one at the same point in the loop; neither changes the order of printing and updating.
 
 ## 6. Preserve the prediction as an executable example
 
-Read the [computation](../lessons/029-executable-example/main.go) and the [example test](../lessons/029-executable-example/main_test.go). Test extract:
+An executable example pairs something you can run with an expected line of output. The [computation](../lessons/029-executable-example/main.go) supplies `double`:
+
+```go
+func double(n int) int {
+	return n + n
+}
+```
+
+The [example test](../lessons/029-executable-example/main_test.go) calls it. The trailing `// Output: 4` is the expectation the test runner checks, not another statement that prints. See [Examples](https://pkg.go.dev/testing#hdr-Examples) in the `testing` documentation.
 
 ```go
 func Example() {
@@ -265,30 +573,70 @@ func Example() {
 }
 ```
 
-What value does `double(2)` return to `fmt.Println`, and will its printed line match `// Output: 4`? Run this command from the root in a POSIX shell. For PowerShell and cmd syntax, see the [operators guide](../OPERATORS-GUIDE.md#run-tests-that-actually-check-behavior).
+**Question** What does the call print, and will it match the line in the `Output` comment?
 
 ```sh
-GOTOOLCHAIN=local go test -v -count=1 -timeout=5s -run '^Example$' ./lessons/029-executable-example/main.go ./lessons/029-executable-example/main_test.go
+go test -v -count=1 -timeout=5s -run '^Example$' ./lessons/029-executable-example/main.go ./lessons/029-executable-example/main_test.go
 ```
 
-Explicit filenames select these two files in the same package. The test harness invokes `Example` and compares its printed output with the `Output` expectation. The anchored selector chooses exactly `Example`; confirm that `=== RUN   Example` appears and that the example passes. A no-tests-matched exit 0 would not establish this result. `-count=1` prevents cached success from replacing execution; `-timeout=5s` bounds the test run. The baseline exits 0 with empty stderr.
+For PowerShell and cmd syntax, see the [operators guide](../OPERATORS-GUIDE.md#run-tests-that-actually-check-behavior).
 
-**Try it in a copy.** Change only `double`’s implementation from `return n + n` to `return n + 1`, retaining the expectation. The call now prints 3, while the test still expects 4. Repeat the exact command: expect an output-assertion failure and nonzero exit (observed as 1). The mismatch excerpt is:
+**Original test markers**
 
 ```text
+=== RUN   Example
+--- PASS: Example (0.00s)
+PASS
+```
+
+**Answer** `double(2)` returns `4`. The runner captures the example’s print and compares it with the expected `4`, so the example passes. The filenames select two files in the same package. The anchors in `^Example$` select exactly `Example`; look for its `RUN` and `PASS` markers, since a successful exit with no matching tests would not confirm the prediction. `-count=1` prevents a cached result from standing in for execution, and `-timeout=5s` bounds the test run.
+
+Change `double` in `main.go` and leave the example and its expected output untouched.
+
+**Original line**
+
+```go
+	return n + n
+```
+
+**Replacement line**
+
+```go
+	return n + 1
+```
+
+**Question** Will the named example pass on rerun? If it fails, at what point will the runner detect the problem?
+
+**Test output after the edit (excerpt)**
+
+```text
+=== RUN   Example
+--- FAIL: Example (0.00s)
 got:
 3
 want:
 4
+FAIL
 ```
 
-This is neither compile failure nor vet rejection nor panic: the example ran and its output disagreed. No blocking or race is involved. The supplied Example/Output convention is sufficient; `testing.T` is deferred. One checked input preserves one observation, not a proof of the function for every integer.
+**Answer** The example compiles and runs, but now prints `3` while the expectation still says `4`. The runner reports an output mismatch and exits nonzero. A passing example checks this one input, not every possible argument.
 
 ## Comprehension checks
 
-1. **Why does changing the parameter assignment to 9 leave the last print at 2?** The assignment targets parameter storage, initialized from the caller’s integer value. It does not target the caller’s variable. Revisit [assigning to a parameter](../lessons/020-parameter-copy/main.go).
-2. **Why does the sequential swap lose the original 2?** Its second statement reads `a` after the first statement has replaced it. The tuple assignment instead evaluates both right-hand values before storing. See [tuple assignment](../lessons/022-tuple-assignment/main.go).
-3. **Does `_` become the required new variable in the receiving declaration?** No: it discards a result and binds no readable variable. `a` supplies the new non-blank name. See [discarding a result](../lessons/024-discard-result/main.go).
-4. **Does the changed Example computation fail to compile?** No. It computes 3 successfully, then fails the retained output expectation of 4. See [computation](../lessons/029-executable-example/main.go) and [test](../lessons/029-executable-example/main_test.go).
+**Question 1** Why does changing the parameter assignment to `9` leave the last print at `2`?
 
-The next topic will build on these call, assignment, and control-flow boundaries to reason about richer data. Keep predicting which value is read, which destination is changed, and which statement executes next.
+**Answer 1** The assignment writes to the function’s parameter, which received a copy of the caller’s integer. The last print reads the caller’s separate variable. Revisit [assigning to a parameter](../lessons/020-parameter-copy/main.go).
+
+**Question 2** Why does the sequential swap lose the original `2`?
+
+**Answer 2** The second statement reads `a` only after the first has overwritten it. The [tuple assignment](../lessons/022-tuple-assignment/main.go) reads both original values before writing either one.
+
+**Question 3** Does `_` count as the required new variable in the receiving declaration?
+
+**Answer 3** No. `_` discards a result and binds no readable variable. `a` supplies the new non-blank name in [discarding a result](../lessons/024-discard-result/main.go).
+
+**Question 4** Does the changed Example computation fail to compile?
+
+**Answer 4** No. The modified [computation](../lessons/029-executable-example/main.go) runs and produces `3`; the [test](../lessons/029-executable-example/main_test.go) fails when the runner compares it with the retained expectation of `4`.
+
+In the next chapter, follow the two results of a UTF-8 decoding function and trace a loop over a string. Keep track of both the value you read and the position it came from.

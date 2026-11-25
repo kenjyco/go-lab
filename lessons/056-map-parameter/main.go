@@ -8,7 +8,7 @@ func change(m map[string]int) {
 	m["x"] = 9
 }
 
-// Rebinding m to a new map instead would leave a unchanged.
+// The caller reads the entry after change returns.
 func main() {
 	a := map[string]int{"x": 2}
 	change(a)

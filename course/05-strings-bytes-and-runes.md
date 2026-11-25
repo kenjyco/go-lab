@@ -4,160 +4,214 @@
 
 ## Prerequisites and the central question
 
-You should be comfortable with variables versus their values, short declarations, receiving two function results, and tracing a finite loop. The previous chapter supplies those tools. Use them to ask: **what unit does a string operation measure?**
+You’ll use short declarations, receive two results from a function, and trace a loop one iteration at a time. Keep the distinction between a variable and the value it holds in mind, too.
 
-The answer is not always “characters.” We will separate three things: stored bytes, Unicode code points decoded from UTF-8, and the characters a reader perceives. The examples establish the first two; they do not implement a general algorithm for the third.
+**What unit does each string operation measure?** A string stores bytes. Decoding UTF-8 turns those bytes into Unicode code points, represented in Go as runes. Neither unit necessarily matches what a reader sees as one character: a letter and a separate combining accent can look like one character even though they are two code points. This chapter works with bytes and runes, not with grouping code points into visible characters.
 
 ## Replay discipline
 
-Use an installed **Go 1.27 or newer**, with every command starting at the repository root. `GOTOOLCHAIN=local` selects the installed toolchain rather than downloading a different one. The prefix notation below is POSIX shell syntax; in other shells, set the same environment variable using that shell’s syntax.
+Use Go 1.27 or newer. Run each command from the repository root containing `go.mod`. The excerpts show the statements inside `main`; each links to the complete file with its imports.
 
-For each section, predict before running. Run the unchanged baseline, then make only the labeled **disposable hypothetical edit** in a disposable copy and repeat the identical command there. Compare stdout, stderr, and exit status directly; do not mask failure with a pipeline or a later command. Rerun the unchanged baseline afterward. Keep every controlled variant out of the baseline.
-
-These programs are finite and nonblocking, so they need no external timeout. All successful runs below exit 0 with empty stderr. Output blocks show exact stdout, including a newline after each line. These lessons use `go run`, not executable Example tests: observing output here is not an automated assertion that the output is correct.
+Predict the original output, then run the example and compare. For each follow-up, use a [disposable practice checkout](README.md#create-a-disposable-practice-checkout): apply the labeled alternative at the same location in that copy and rerun the same command from its root. Start from the unchanged example for each edit. These are `go run` programs, so you compare the results yourself rather than relying on a test assertion.
 
 ## 1. Start with storage: length and indexing count bytes
 
-Read [byte indexing](../lessons/030-string-bytes/main.go). Extract:
+In the [byte indexing example](../lessons/030-string-bytes/main.go), `len(s)` asks for the length of `s`, and `s[0]` reads the value at offset zero, the start of the string. `fmt.Println` prints the two results on one line, separated by a space.
 
 ```go
+	// Index 0 is within bounds for both "A" and "é".
 	s := "A"
 	fmt.Println(len(s), s[0])
 ```
 
-**Predict:** Does the second operand print the letter A or a number? What does the first operand count?
+**Question** What length will the program print? Will the second result appear as `A` or as a number?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/030-string-bytes/main.go
+go run ./lessons/030-string-bytes/main.go
 ```
 
-Expected stdout:
+**Original output**
 
 ```text
 1 65
 ```
 
-A Go string is a sequence of bytes. `len(s)` reports its byte length, and `s[0]` reads the byte at offset zero. The value of that byte is 65. `fmt.Println` prints this integer value numerically; it does not interpret it as a request to display a letter.
+**Answer** `A` takes one byte. That byte has the integer value 65, which `fmt.Println` prints numerically.
 
-With ASCII text, one byte often corresponds to one familiar character, making the storage model easy to overlook. **Disposable hypothetical edit:** change only the initializer from `"A"` to `"é"`. Before repeating the command, decide whether the length remains 1 and whether the indexed value represents the complete letter.
+Try a non-ASCII letter in the same [byte-indexing program](../lessons/030-string-bytes/main.go). Change only the initializer.
 
-Expected changed stdout:
+**Original line**
+
+```go
+	s := "A"
+```
+
+**Replacement line**
+
+```go
+	s := "é"
+```
+
+**Question** What length do you expect now? Does the value at offset zero represent the entire letter or just part of its encoding?
+
+**Output after the edit**
 
 ```text
 2 195
 ```
 
-The literal `"é"` supplies a two-byte UTF-8 encoding. Indexing still reads exactly one byte, now 195. It does not decode the whole encoding. The changed length and changed byte value follow the same language rules as the baseline; no special non-ASCII indexing rule has been activated.
-
-Keep the units attached to the numbers: **2 bytes**, **first byte 195**. Neither number is the Unicode code point of é. The [byte-indexing program](../lessons/030-string-bytes/main.go) deliberately keeps index zero in bounds for both inputs. The permitted byte positions run from zero through `len(s)-1`.
+**Answer** The UTF-8 encoding of `é` uses two bytes, so `len(s)` returns 2. The index still reads one byte, whose value is 195. It does not decode the letter. The same rule applies to both inputs: valid byte offsets start at zero and stop before `len(s)`.
 
 ## 2. Reading an element does not make it assignable
 
-Read [string immutability](../lessons/031-immutable-string/main.go). Extract:
+The [string immutability example](../lessons/031-immutable-string/main.go) isolates the indexed read. The brackets select a byte for `fmt.Println`; there’s no length calculation this time.
 
 ```go
 	s := "A"
 	fmt.Println(s[0])
 ```
 
-Predict the baseline, then run:
+**Question** What value will the print read at offset zero?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/031-immutable-string/main.go
+go run ./lessons/031-immutable-string/main.go
 ```
 
-Expected stdout:
+**Original output**
 
 ```text
 65
 ```
 
-Now ask a separate question: because this expression can read a byte, can it also name a destination for assignment? **Disposable hypothetical edit:** insert only `s[0] = 66` immediately before the print, retaining everything else. Repeat the same command in the disposable copy.
+**Answer** The first byte still has the value 65. Now try using the same index expression to the left of `=`, where an assignment expects a destination. Insert one statement between the declaration and the print.
 
-The result is a **compile failure**, not a different printed number. Stdout is empty; `go run` exits nonzero (observed as 1), and the compiler diagnostic explains that assignment to `s[0]` is not allowed. Diagnostic paths and line numbers are not portable expected strings.
+**Original region**
 
-The mechanism is immutability: string contents cannot be changed after creation, and a string index expression is not an assignable destination. This differs from replacing the value held by the variable `s`. A variable may receive another string value without modifying the bytes of its previous value. That variable/value distinction is the same one used earlier for ordinary assignment; the [source comments](../lessons/031-immutable-string/main.go) make it explicit here.
+```go
+	s := "A"
+	fmt.Println(s[0])
+```
 
-Do not classify this as a panic: execution never reaches `main`. It is also not vet rejection or a test assertion failure, and no blocking or race is involved. Converting strings to mutable byte slices is outside this example; the lesson is the boundary itself, not a workaround.
+**Replacement region**
+
+```go
+	s := "A"
+	s[0] = 66
+	fmt.Println(s[0])
+```
+
+**Question** Will `go run` reach the print? If it does, what number will it print? If not, at what stage will it stop?
+
+**Compiler diagnostic after the edit**
+
+```text
+cannot assign to s[0] (neither addressable nor a map index expression)
+```
+
+**Answer** The compiler rejects the assignment. The command exits nonzero with no stdout; this is not a panic because `main` never runs. String values are immutable: `s[0]` can read a byte but cannot designate a byte to overwrite. Assigning a different string to `s` would replace the value held by the variable, not change the bytes of the old value.
 
 ## 3. Decode text to count code points, not storage units
 
-Compare byte and rune counts in [counting runes](../lessons/032-byte-rune-counts/main.go). The library operation is `utf8.RuneCountInString`. Extract:
+The [rune-counting example](../lessons/032-byte-rune-counts/main.go) measures one string in two ways. `len` counts stored bytes, and `utf8.RuneCountInString` from the `unicode/utf8` package counts runes by interpreting the bytes as UTF-8. The names `byte` and `rune` are aliases for `uint8` and `int32`, respectively. Both are integer types; a rune in this example represents a decoded code point, not its encoded bytes.
 
 ```go
 	s := "go"
 	fmt.Println(len(s), utf8.RuneCountInString(s))
 ```
 
-Two useful type facts support this distinction: `byte` is an alias for `uint8`, and `rune` is an alias for `int32`. These are integer types, not objects that independently carry a text encoding. Here, the name rune describes the code-point values produced by decoding; a byte represents one storage unit.
-
-**Predict:** For `"go"`, will counting bytes and counting decoded runes disagree?
+**Question** What two counts will `"go"` produce? Which count will appear first?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/032-byte-rune-counts/main.go
+go run ./lessons/032-byte-rune-counts/main.go
 ```
 
-Expected stdout:
+**Original output**
 
 ```text
 2 2
 ```
 
-Each of these two ASCII letters has a one-byte UTF-8 encoding. Equal counts are therefore expected, but they do not make the operations interchangeable.
+**Answer** The byte count comes first. Each of `g` and `o` is one code point encoded in one byte, so both counts happen to be 2.
 
-**Disposable hypothetical edit:** change only `s`’s initializer from `"go"` to `"é"`. Predict both counts before repeating the command.
+Try the same pair of measurements on `"é"`.
+
+**Original line**
+
+```go
+	s := "go"
+```
+
+**Replacement line**
+
+```go
+	s := "é"
+```
+
+**Question** Which of the two counts, if either, changes when you replace the string?
+
+**Output after the edit**
 
 ```text
 2 1
 ```
 
-This contrast holds byte length constant while changing rune count. UTF-8 is variable-width: two bytes can encode two code points in `"go"`, or one code point in `"é"`. The language’s `len` operation measures storage length; the library’s rune-counting operation interprets that storage as UTF-8. Choosing between them is a question about the required unit, not about one being a more accurate version of the other.
+**Answer** Only the rune count changes. UTF-8 is variable-width: two bytes can encode two code points as in `"go"`, or one as in `"é"`. Choose the operation based on whether you need the storage length or the decoded count.
 
-Two limitations matter. First, arbitrary strings need not contain valid UTF-8. `RuneCountInString` treats erroneous or short encodings as single runes of width one byte; a returned count is not proof of valid text. Second, rune count is not a general count of user-perceived characters. See `go doc unicode/utf8.RuneCountInString` for the counting contract. Grapheme handling is outside this chapter: these replays establish byte and rune behavior, not a complete text-processing model.
+A string need not hold valid UTF-8. [`utf8.RuneCountInString`](https://pkg.go.dev/unicode/utf8#RuneCountInString) counts erroneous or truncated encodings as runes of width one byte, so a count is not a validity check. Nor does it tell you how many characters a reader perceives.
 
 ## 4. One decoding step returns a value and a distance
 
-Trace [the first decoding step](../lessons/033-decode-first-rune/main.go). Extract:
+The [first-rune example](../lessons/033-decode-first-rune/main.go) looks at the start of a string instead of counting through it. In `r, width := ...`, the first result initializes `r` and the second initializes `width`.
 
 ```go
+	// An invalid leading encoding returns RuneError, width 1; empty input returns RuneError, width 0.
 	r, width := utf8.DecodeRuneInString("éA")
 	fmt.Println(r, width)
 ```
 
-Use the previous chapter’s positional-results model: the first result initializes `r`; the second initializes `width`. **Predict:** Does width describe the whole string, and does `r` equal the first byte `s[0]`?
+**Question** How much of `"éA"` do you expect `width` to account for? Will the first number match the first byte you saw when indexing `"é"`?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/033-decode-first-rune/main.go
+go run ./lessons/033-decode-first-rune/main.go
 ```
 
-Expected stdout:
+**Original output**
 
 ```text
 233 2
 ```
 
-Trace the call in order:
+**Answer** The decoder starts at byte zero and reads the two bytes that encode `é`. It returns the code point U+00E9 as a rune, printed here as decimal 233, and the number of bytes it consumed, 2. The following `A` is not decoded. The values 195 from indexing and 233 from decoding differ because the first is one encoded byte and the second is the decoded code point.
 
-1. The input starts with the UTF-8 encoding of é.
-2. Decoding that encoding yields Unicode code point U+00E9, whose decimal value is 233.
-3. That decoding consumes two bytes, so the second result is 2.
-4. `fmt.Println` prints the rune as an integer, not as the glyph é.
+Try moving `A` to the front without changing the rest of the statement.
 
-The following A is not decoded by this call. Width is the distance occupied by the first encoding, not a count of all input bytes or all input runes. This explains why 195 from indexing and 233 from decoding are both correct: they answer different questions about the same beginning of the string.
+**Original line**
 
-**Disposable hypothetical edit:** change only the call’s input from `"éA"` to `"Aé"`. Predict before repeating the command:
+```go
+	r, width := utf8.DecodeRuneInString("éA")
+```
+
+**Replacement line**
+
+```go
+	r, width := utf8.DecodeRuneInString("Aé")
+```
+
+**Question** The two inputs contain the same letters. Which results, if any, change when their order changes?
+
+**Output after the edit**
 
 ```text
 65 1
 ```
 
-The same two letters remain, but the first is now A. Only that first code point determines this call’s results: code point 65, consuming one byte. This controlled change shows why total string length cannot determine the first decoding width.
+**Answer** Both change. The first rune is now `A`, whose code point is 65 and whose UTF-8 encoding takes one byte. The total byte length has not changed, but it does not determine the width of the first encoding.
 
-The contract in `go doc unicode/utf8.DecodeRuneInString` specifies `RuneError` with width 1 for an invalid leading encoding and `RuneError` with width 0 for empty input. These are documented boundary cases, not additional experiments here. Neither should be confused with the successful non-empty decodings above. Width is part of the result contract, not disposable decoration.
+The comment describes two other cases in the [`utf8.DecodeRuneInString`](https://pkg.go.dev/unicode/utf8#DecodeRuneInString) contract: an invalid leading encoding returns `RuneError` and advances one byte, whereas empty input returns `RuneError` with width zero. Neither case occurs in these runs.
 
 ## 5. String range combines decoded values with byte positions
 
-Follow [the byte positions produced by range](../lessons/034-string-range/main.go). Extract:
+In the [string range example](../lessons/034-string-range/main.go), `for i, r := range ...` walks the string in order. The two names receive a position and a decoded rune on each iteration. The body prints one pair per line.
 
 ```go
 	for i, r := range "éA" {
@@ -165,44 +219,69 @@ Follow [the byte positions produced by range](../lessons/034-string-range/main.g
 	}
 ```
 
-**Predict:** There are two code points. Must the printed positions therefore be 0 and 1?
+**Question** What pairs will the loop print? Does the second position follow from the number of runes already visited or from how much storage they occupied?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/034-string-range/main.go
+go run ./lessons/034-string-range/main.go
 ```
 
-Expected stdout:
+**Original output**
 
 ```text
 0 233
 2 65
 ```
 
-String `range` yields a byte offset and a decoded rune, not two descriptions in the same unit. The first iteration starts at byte zero and yields 233. Because that encoding occupies two bytes, the next code point begins at byte two. The second iteration yields 65, then the loop finishes.
-
-A worked trace makes the connection to explicit decoding visible:
+**Answer** The first value on each line is the byte offset where the current rune begins. The first encoding takes up offsets zero and one, so the next decoding starts at offset two.
 
 | Iteration | Starting byte offset `i` | Decoded rune `r` | Bytes occupied by that encoding |
 | --- | --- | --- | --- |
 | First | 0 | 233 | 2 |
 | Second | 2 | 65 | 1 |
 
-The last column explains the next position; it is not an extra result supplied by `range`. There is no iteration starting at the second byte of é, because that byte is part of the encoding already consumed.
+The width explains the move to the next offset; `range` does not supply it as a third result. There is no separate iteration for the second byte of `é`.
 
-**Disposable hypothetical edit:** change only the range expression from `"éA"` to `"Aé"`. Before rerunning, reason from encoding widths rather than memorizing positions.
+Use the same reversal as in the explicit decoding example, this time changing only the range expression.
+
+**Original line**
+
+```go
+	for i, r := range "éA" {
+```
+
+**Replacement line**
+
+```go
+	for i, r := range "Aé" {
+```
+
+**Question** How many lines will print now? At what offset will each rune appear?
+
+**Output after the edit**
 
 ```text
 0 65
 1 233
 ```
 
-A occupies one byte, so é now starts at byte one. The number of iterations stays two, while the second byte offset changes. Here `i` is a byte offset. It is neither a rune ordinal nor a promise of consecutive integers. This loop confines the experiment to valid input; no invalid-input range variant is needed.
+**Answer** There are still two iterations. `A` starts at byte zero and uses one byte, so `é` starts at byte one. The offset follows the encoding widths, not an iteration counter. Both inputs here are valid UTF-8.
 
 ## Comprehension checks
 
-1. **Why does byte indexing print 195, while decoding prints 233 for the same initial letter?** Indexing reads the first encoded byte; decoding reconstructs the code point from its encoding. Both values are numeric, but their units differ. See [byte indexing](../lessons/030-string-bytes/main.go) and [decoding the first rune](../lessons/033-decode-first-rune/main.go).
-2. **Does the failed assignment to `s[0]` run and then panic?** No. The compiler rejects the string element as an assignment destination before execution. Reassigning the variable would be a different operation. See [string immutability](../lessons/031-immutable-string/main.go).
-3. **Does `2 2` in the byte and rune counts prove that byte count always equals rune count?** No. It reflects two one-byte encodings in this input. The controlled `"é"` case retains two bytes but has one rune. Neither result establishes a user-perceived character count. See [counting runes](../lessons/032-byte-rune-counts/main.go).
-4. **Why does string range skip position 1 in the baseline but not in the variation?** Positions mark the starts of encodings. The first encoding consumes two bytes in `"éA"`, but one byte in `"Aé"`. See [ranging over byte positions](../lessons/034-string-range/main.go).
+**Question** Why does indexing print 195 while decoding prints 233 for the same initial letter?
 
-Carry forward one habit: label every count and position with its unit. In the next chapter, element storage and mutability become new questions; the fact that strings permit indexing must not be mistaken for a universal rule about what indexed values allow.
+**Answer** [Byte indexing](../lessons/030-string-bytes/main.go) reads the first byte of the UTF-8 encoding. [Decoding the first rune](../lessons/033-decode-first-rune/main.go) reads the complete encoding and returns the code point.
+
+**Question** Does the attempted assignment to `s[0]` run and then panic? How is it different from assigning to `s`?
+
+**Answer** No. The [string immutability example](../lessons/031-immutable-string/main.go) with the edit fails to compile because a string byte is not an assignment destination. Assigning to `s` would instead change which string value the variable holds.
+
+**Question** Does the `2 2` result show that byte count always equals rune count? Can either count stand in for a count of characters as a reader sees them?
+
+**Answer** No. In the [rune-counting program](../lessons/032-byte-rune-counts/main.go), `"go"` has two one-byte encodings and `"é"` has one two-byte encoding. Neither measurement, in general, counts user-perceived characters.
+
+**Question** Why does the loop skip position 1 for `"éA"` but print it for `"Aé"`?
+
+**Answer** When [ranging over a string](../lessons/034-string-range/main.go), each position marks the start of an encoding. The first encoding occupies two bytes in `"éA"` and one in `"Aé"`, so the second starts at byte two or byte one, respectively.
+
+Carry two questions into arrays and slices: what unit does an index select, and does that index expression let you change the selected value?
