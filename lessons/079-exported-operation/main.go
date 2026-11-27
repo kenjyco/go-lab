@@ -7,6 +7,5 @@ import (
 )
 
 func main() {
-	// The imported package exposes Double, but not its lowercase helper.
 	fmt.Println(calc.Double(2))
 }

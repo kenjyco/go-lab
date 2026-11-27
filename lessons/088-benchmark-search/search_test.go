@@ -38,9 +38,7 @@ func TestIndexContract(t *testing.T) {
 }
 
 // BenchmarkIndex measures absent-target integer search on identical inputs.
-// The custom search makes inputSize comparisons; timings are measurements,
-// not a guaranteed winner. Compare five 200ms samples with allocations,
-// recording toolchain, machine, size, and variability rather than one sample.
+// Setup is shared by the two sub-benchmarks.
 func BenchmarkIndex(b *testing.B) {
 	const inputSize = 8
 	values := make([]int, inputSize)

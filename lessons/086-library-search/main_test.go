@@ -28,6 +28,4 @@ func TestIndexAgreement(t *testing.T) {
 		}
 	}
 	// These cases observe agreement, not a proof for every input.
-	// The custom search adds no capability here; prefer slices.Index to avoid
-	// maintaining a second implementation of the same library contract.
 }
