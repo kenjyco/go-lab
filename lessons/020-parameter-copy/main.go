@@ -2,8 +2,7 @@ package main
 
 import "fmt"
 
-// Spec (Calls): a call allocates parameter storage and assigns argument values to it.
-// Spec (Assignment statements): n = 5 replaces the parameter's value, not the caller's.
+// change receives the argument value in its own local parameter n.
 func change(n int) {
 	n = 5
 	fmt.Println(n)

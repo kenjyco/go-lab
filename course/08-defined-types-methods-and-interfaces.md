@@ -12,7 +12,7 @@ We'll use those ideas to read methods and interfaces. First ask whether two type
 
 Use Go 1.27 or newer. Run each command from the repository root containing `go.mod`. The excerpts omit the package declaration and import; each lesson links to its complete file.
 
-Predict before running. To try an alternative, use a [disposable practice checkout](README.md#create-a-disposable-practice-checkout). Replace the marked line at that one location in the copy, then rerun the same command from the root of that copy. Start each activity with the original source. If the compiler rejects an edit, none of the program's print statements execute; diagnostics below omit source coordinates.
+Predict before running. For each alternative, start from the original code in a [disposable practice checkout](README.md#create-a-disposable-practice-checkout), make only the shown replacement, and rerun the command from that checkout’s root. If the compiler rejects an edit, none of the program's print statements execute; diagnostics below omit source coordinates.
 
 ## 1. Naming a type is not always creating a type
 
@@ -73,10 +73,9 @@ In [the value-receiver `Inc` method](../lessons/058-value-receiver/main.go), `Co
 ```go
 type Count struct{ N int }
 
-// Inc belongs to Count's method set; (c Count) declares its value receiver.
-// Calls copy the receiver value into c, just as for a parameter (Spec: Method
-// declarations; Calls; Method sets). References in a copied receiver could
-// still reach shared storage: a value receiver does not imply immutability.
+// Inc belongs to Count's method set and receives a copy of the Count value.
+// References in a copied receiver can still reach shared storage, so a value
+// receiver does not guarantee immutability.
 func (c Count) Inc() Count {
 	c.N++
 	return c
@@ -132,8 +131,8 @@ In [the pointer-receiver `Inc` method](../lessons/059-pointer-receiver/main.go),
 ```go
 type Count struct{ N int }
 
-// Spec: Method declarations, Selectors, Calls. The receiver gets a pointer
-// value; c.N selects (*c).N, so Inc modifies the pointed-to Count, not a copy.
+// Inc receives a copy of the pointer and increments N in the Count it points to.
+// The selector c.N means (*c).N.
 func (c *Count) Inc() { c.N++ }
 
 func main() {

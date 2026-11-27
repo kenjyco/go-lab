@@ -2,7 +2,6 @@ package main
 
 import "fmt"
 
-// Spec: Pointer types, The zero value, and Address operators.
 // A pointer's zero value is nil; nil does not designate a variable.
 func main() {
 	n := 2

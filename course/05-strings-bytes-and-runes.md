@@ -10,16 +10,16 @@ You’ll use short declarations, receive two results from a function, and trace 
 
 ## Replay discipline
 
-Use Go 1.27 or newer. Run each command from the repository root containing `go.mod`. The excerpts show the statements inside `main`; each links to the complete file with its imports.
+Use Go 1.27 or newer and run each command from the repository root containing `go.mod`. Each excerpt shows the relevant statements in `main` and links to the complete file.
 
-Predict the original output, then run the example and compare. For each follow-up, use a [disposable practice checkout](README.md#create-a-disposable-practice-checkout): apply the labeled alternative at the same location in that copy and rerun the same command from its root. Start from the unchanged example for each edit. These are `go run` programs, so you compare the results yourself rather than relying on a test assertion.
+Predict before running. With `go run`, you compare the output yourself. For each edit, apply the labeled change to the original code in a [disposable practice checkout](README.md#create-a-disposable-practice-checkout) and rerun the command from its root.
 
 ## 1. Start with storage: length and indexing count bytes
 
 In the [byte indexing example](../lessons/030-string-bytes/main.go), `len(s)` asks for the length of `s`, and `s[0]` reads the value at offset zero, the start of the string. `fmt.Println` prints the two results on one line, separated by a space.
 
 ```go
-	// Index 0 is within bounds for both "A" and "é".
+	// Reading byte zero requires a nonempty string.
 	s := "A"
 	fmt.Println(len(s), s[0])
 ```

@@ -6,8 +6,8 @@ import (
 
 type Count struct{ N int }
 
-// Spec: Method declarations, Selectors, Calls. The receiver gets a pointer
-// value; c.N selects (*c).N, so Inc modifies the pointed-to Count, not a copy.
+// Inc receives a copy of the pointer and increments N in the Count it points to.
+// The selector c.N means (*c).N.
 func (c *Count) Inc() { c.N++ }
 
 func main() {

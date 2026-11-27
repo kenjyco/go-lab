@@ -8,9 +8,9 @@ Bring forward the difference between declaring a variable and assigning to one, 
 
 ## Read and run
 
-Use Go 1.27 or newer. Run each command from the repository root containing `go.mod`. The excerpts omit the package and import lines; follow the accompanying links for the complete files.
+Use Go 1.27 or newer and run commands from the repository root containing `go.mod`. Follow the excerpt links for the complete files.
 
-Try each alternative independently in a [disposable practice copy](README.md#create-a-disposable-practice-checkout). Replace the displayed original at that one location, then rerun the same command from the root of that copy.
+Try each alternative in a [disposable practice copy](README.md#create-a-disposable-practice-checkout). Start from the original code, make the shown replacement, and rerun the command from that copy’s root.
 
 ## 1. A call transfers a value into a named computation
 
@@ -579,6 +579,8 @@ func Example() {
 go test -v -count=1 -timeout=5s -run '^Example$' ./lessons/029-executable-example/main.go ./lessons/029-executable-example/main_test.go
 ```
 
+The filenames select the implementation and its test. The anchors in `^Example$` select exactly `Example`. With `-v`, look for `RUN` and the named test’s verdict. A successful exit alone can mean no tests matched. `-count=1` disables test-result caching, and `-timeout=5s` sets a five-second limit for the test binary.
+
 For PowerShell and cmd syntax, see the [operators guide](../OPERATORS-GUIDE.md#run-tests-that-actually-check-behavior).
 
 **Original test markers**
@@ -589,7 +591,7 @@ For PowerShell and cmd syntax, see the [operators guide](../OPERATORS-GUIDE.md#r
 PASS
 ```
 
-**Answer** `double(2)` returns `4`. The runner captures the example’s print and compares it with the expected `4`, so the example passes. The filenames select two files in the same package. The anchors in `^Example$` select exactly `Example`; look for its `RUN` and `PASS` markers, since a successful exit with no matching tests would not confirm the prediction. `-count=1` prevents a cached result from standing in for execution, and `-timeout=5s` bounds the test run.
+**Answer** `double(2)` returns `4`. The runner captures the example’s print and compares it with the expected `4`, so the example passes.
 
 Change `double` in `main.go` and leave the example and its expected output untouched.
 

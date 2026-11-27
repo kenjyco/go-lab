@@ -2,8 +2,7 @@ package main
 
 import "fmt"
 
-// Spec: Function declarations and Function types: double names a function
-// with parameter n of type int and a single int result.
+// double takes an int parameter named n and returns one int.
 func double(n int) int {
 	return n + n
 }

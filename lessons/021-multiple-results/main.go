@@ -2,7 +2,7 @@ package main
 
 import "fmt"
 
-// Spec: Function types and Return statements give pair two int results in order.
+// pair returns the input first and a value computed from it second.
 func pair(n int) (int, int) {
 	return n, n + 1
 }

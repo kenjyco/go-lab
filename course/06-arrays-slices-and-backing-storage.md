@@ -10,9 +10,9 @@ An array value contains its elements. A slice value describes a segment of an un
 
 ## Replay discipline
 
-Use Go 1.27 or newer and run each command from the repository root containing `go.mod`. The excerpts show the statements inside `main`; each example links to its complete file.
+Use Go 1.27 or newer and run each command from the repository root containing `go.mod`. Each excerpt shows the relevant statements in `main` and links to the complete file.
 
-Predict before running the original program. To try an alternative, use a [disposable practice copy](README.md#create-a-disposable-practice-checkout): replace the marked line or region at that one location, then rerun the same command from the root of that copy. Each alternative starts from the original. The successful runs show standard output; the bounds experiment also shows what to look for on standard error when the program panics.
+Predict before running. In a [disposable practice copy](README.md#create-a-disposable-practice-checkout), apply each marked replacement to the original code and rerun the command from that copy’s root. Compare printed values on standard output and diagnostics on standard error.
 
 ## 1. Array assignment copies element values
 
@@ -417,10 +417,10 @@ go run ./lessons/042-append-with-capacity/main.go
 
 ### When the result won't fit
 
-In [appending beyond capacity](../lessons/043-append-new-storage/main.go), the original capacity is only `1`. The print checks the *first* element through each slice after a write through `b`; it doesn't print the appended element.
+In the [next append example](../lessons/043-append-new-storage/main.go), `a` starts with length and capacity `1`. The print checks the *first* element through each slice after a write through `b`; it doesn't print the appended element.
 
 ```go
-	// Exceeding capacity requires new backing storage; no exact growth factor is guaranteed.
+	// Go does not specify a growth factor for append.
 	a := make([]int, 1, 1)
 	a[0] = 2
 	b := append(a, 7)
@@ -440,7 +440,7 @@ go run ./lessons/043-append-new-storage/main.go
 2 9
 ```
 
-**Answer** Length `2` won't fit in capacity `1`. `append` uses new backing storage, copies the existing `2` into it, and adds `7` after it. The later write to `b[0]` changes only the copy in the new backing array.
+**Answer** Length `2` won't fit in capacity `1`, so `append` must use a new backing array. It copies the existing `2` into that array and adds `7` after it. The later write to `b[0]` changes only the copy in the new backing array.
 
 **Try it.** Give `a` one spare slot without changing its starting length.
 
@@ -464,7 +464,7 @@ go run ./lessons/043-append-new-storage/main.go
 9 9
 ```
 
-**Answer** The append now fits, so it must reuse the original backing array. Both reads reach the same first element, which the write changed to `9`; the second element is still `7`. The comparison shows when storage is shared, not how much extra capacity a growing append will choose. See [Appending to and copying slices](https://go.dev/ref/spec#Appending_and_copying_slices).
+**Answer** The append now fits, so it must reuse the original backing array. Both reads reach the same first element, which the write changed to `9`; the second element is still `7`. The comparison shows when storage is shared. If `append` needs a new backing array, Go does not specify a growth factor. See [Appending to and copying slices](https://go.dev/ref/spec#Appending_and_copying_slices).
 
 ## 6. Zero length does not determine nil state
 

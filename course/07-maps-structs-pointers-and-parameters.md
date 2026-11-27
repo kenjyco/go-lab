@@ -10,7 +10,7 @@ When you trace an assignment or a call, ask two questions: **what value gets cop
 
 ## Replay discipline
 
-Use **Go 1.27 or newer** and run each command from the repository root containing `go.mod`. Predict the original result, then run the command. To try the alternative, use a [disposable practice checkout](README.md#create-a-disposable-practice-checkout). Make only the shown replacement at the same location in that copy, then rerun the same command from its root. Start from the original code for each activity.
+Use **Go 1.27 or newer**. Predict the original result before running each command from the repository root containing `go.mod`. For each alternative, start from the original code in a [disposable practice checkout](README.md#create-a-disposable-practice-checkout), make only the shown replacement, and rerun the command from that checkout’s root.
 
 Output blocks show what the program prints. For a runtime panic, the chapter quotes the first line of the diagnostic on standard error.
 

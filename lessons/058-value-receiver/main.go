@@ -6,10 +6,9 @@ import (
 
 type Count struct{ N int }
 
-// Inc belongs to Count's method set; (c Count) declares its value receiver.
-// Calls copy the receiver value into c, just as for a parameter (Spec: Method
-// declarations; Calls; Method sets). References in a copied receiver could
-// still reach shared storage: a value receiver does not imply immutability.
+// Inc belongs to Count's method set and receives a copy of the Count value.
+// References in a copied receiver can still reach shared storage, so a value
+// receiver does not guarantee immutability.
 func (c Count) Inc() Count {
 	c.N++
 	return c
