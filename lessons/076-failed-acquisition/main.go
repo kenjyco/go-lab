@@ -22,12 +22,10 @@ func useOwned(f *os.File, state *cleanupState) {
 
 func main() {
 	state := cleanupState{}
-	// os.Open opens read-only; fixture.txt contains one line, "sample".
-	// The controlled edit changes only the basename to absent missing.txt.
+	// The read-only fixture path is relative to the repository root.
 	f, err := os.Open("lessons/076-failed-acquisition/fixture.txt")
 	if err != nil {
 		// errors.Is recognizes os.ErrNotExist through the open error's wrapping.
-		// Other environmental errors are verification failures, not the planned case.
 		if !errors.Is(err, os.ErrNotExist) {
 			fmt.Println("unexpected open error", err)
 			os.Exit(1)

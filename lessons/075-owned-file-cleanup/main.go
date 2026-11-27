@@ -43,8 +43,6 @@ func main() {
 	fmt.Println("close", state.err == nil, state.calls)
 	// Retain f only to verify closure, never to close it again. The os contract
 	// makes Read after Close fail; errors.Is classifies ErrClosed through wrapping.
-	// Library references: os.Open, File.Read, File.Close, os.ErrClosed, errors.Is;
-	// implementation references: $GOROOT/src/os/file.go and os/file_posix.go.
 	buf := make([]byte, 1)
 	_, err = f.Read(buf)
 	fmt.Println("closed", errors.Is(err, os.ErrClosed))
