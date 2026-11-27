@@ -8,7 +8,6 @@ func main() {
 	// The empty buffer lets this send complete before any receive.
 	// An unbuffered channel would require a receiver ready to communicate.
 	ch <- 7
-	// Receive the buffered value in the same goroutine; no helper is needed.
 	n := <-ch
 	fmt.Println(n)
 }

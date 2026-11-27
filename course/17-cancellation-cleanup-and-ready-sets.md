@@ -4,25 +4,64 @@
 
 ## Prerequisites: four different lifecycle questions
 
-The previous chapter distinguished synchronization during work from joining after work. This chapter adds a request to stop, without confusing it with completion or cleanup. You need unbuffered rendezvous, buffered-channel readiness, closed-channel receives, nil channel operands, `select`, deferred calls in reverse registration order, file acquisition errors, and `WaitGroup.Add`/`Done`/`Wait`. Review the previous chapter's race-instrumentation prerequisites before the final test.
+A mutex orders competing accesses while workers run; a join lets the caller proceed after work is finished. This chapter asks: **After asking a worker to stop, what tells you that it could stop, that it cleaned up, and that its results are safe to read?**
 
-Keep four questions separate: Has abandonment been requested? Can the worker escape its communication? Has the owner released resources and closed output? Has the controller joined before reading results?
+You should be able to follow a goroutine, an unbuffered send and receive, a buffered channel with room for a value, a closed-channel receive, a nil channel in `select`, and `WaitGroup.Add`, `Done`, and `Wait`. You'll also use file-open errors and the rule that deferred calls run in reverse registration order. No prior knowledge of `context` is needed.
 
-Start with [only a signal](../lessons/103-cancellation-signal/main.go), then give the producer [an escapable send and join](../lessons/104-cancel-blocked-send/main.go). Follow [file ownership during cancellation](../lessons/105-cancel-owned-resource/main.go), then predict [the legal ready set](../lessons/106-simultaneous-readiness/main_test.go) when the worker has two ways to proceed.
+Keep four questions separate: Has the controller asked the worker to stop? Can the worker leave its current communication? Has the worker released its resources and closed its output? Has the controller joined before reading the results? We'll start with [the signal alone](#1-a-cancellation-signal-is-not-completion), then add [an exit path and join](#2-give-an-unmatched-send-an-exit-path-then-join), [file cleanup](#3-cleanup-is-work-that-must-precede-completion), and [a second ready case](#4-cancellation-does-not-outrank-another-ready-case).
 
 ### Replay discipline
 
-Use installed **Go 1.27 or newer**. Commands start at the repository root, including in a disposable copy. `GOTOOLCHAIN=local` selects the installed toolchain; this prefix is POSIX shell syntax. Other shells need equivalent environment-variable syntax.
+Use an installed **Go 1.27 or newer** and run commands from the repository root containing `go.mod`, including in your [practice copy](README.md#create-a-disposable-practice-checkout). Make alternatives only in that copy, use the same command and conditions for each comparison, and reset to the baseline before trying another alternative. The single-quoted test selectors work in a POSIX shell or PowerShell; for `cmd.exe`, see the [shell and test instructions](../OPERATORS-GUIDE.md#run-tests-that-actually-check-behavior).
 
-Predict before each command. All controlled variants below are **disposable hypothetical edits**, made only in a disposable copy; leave the baseline unchanged. Repeat the exact command after the edit, capture output and exit status directly, then rerun the unchanged baseline. Do not hide failure behind a successful pipeline. The finite signal program needs no external timeout; worker experiments use the named tests with finite timeouts.
+The observations below come from recorded runs with Go 1.27.3; compare them with your own runs after making each prediction.
 
 ## 1. A cancellation signal is not completion
 
-Read [the cancellation-signal program](../lessons/103-cancellation-signal/main.go). `context.Background()` supplies a root context. `context.WithCancel` derives a context and returns its `CancelFunc`. No values, deadline, or worker are involved. The controller retains cancellation ownership and defers cleanup; repeated calls are safe.
+[`context.Background`](https://pkg.go.dev/context#Background) gives this program a root context with no deadline, values, or cancellation signal of its own. [`context.WithCancel`](https://pkg.go.dev/context#WithCancel) returns a derived `Context` (`ctx`) and a function (`cancel`, of type [`context.CancelFunc`](https://pkg.go.dev/context#CancelFunc)). The controller can call `cancel()` to request that work using `ctx` stop. Calling it more than once is safe. `defer cancel()` registers a call for when `main` returns; it does not call the function now.
 
-**Predict:** if explicit cancellation occurs before select, can `default` still report pending?
+[`Context.Done`](https://pkg.go.dev/context#Context) returns a receive-only channel. The signal is **closure**, not a value sent to one receiver: after closure, any receive from `Done` can proceed. `select` uses `default` only if no communication can proceed. Once `Done` is closed, `ctx.Err()` gives the reason. [`errors.Is`](https://pkg.go.dev/errors#Is) checks for the error `context.Canceled`, not for particular message text. There is no worker in this example.
 
-Source extract:
+[103-cancellation-signal/main.go](../lessons/103-cancellation-signal/main.go)
+
+```go
+func main() {
+	// Background is the root; no values or deadlines are introduced.
+	ctx, cancel := context.WithCancel(context.Background())
+	// This controller owns cancellation; repeated calls are safe.
+	defer cancel()
+
+	// Cancellation closes Done and records a reason; it does not join work.
+	// There are no workers here: this select observes only the signal.
+	cancel()
+	select {
+	case <-ctx.Done():
+		fmt.Println("cancelled", errors.Is(ctx.Err(), context.Canceled))
+	default:
+		fmt.Println("pending")
+	}
+}
+```
+
+**Predict:** With the explicit `cancel()` before `select`, which branch do you expect this program to take? What has to be true about `Done` at that instant for `default` to be skipped?
+
+```sh
+go run ./lessons/103-cancellation-signal/main.go
+```
+
+Recorded program stdout:
+
+```text
+cancelled true
+```
+
+The program exited successfully. This `WithCancel(Background())` implementation closes `Done` before the explicit call returns, so the receive was ready and the error matched `context.Canceled`. The general `Context` contract allows `Done` to close asynchronously after the cancel function returns. A receive from a closed `Done` establishes that cancellation has occurred. A `select` with `default` checks whether the signal is ready at that instant. A context that can never be canceled may return a nil `Done` channel.
+
+To see the difference between registering a deferred call and calling now, move the explicit call past the observation. Leave the deferred call in place.
+
+In [103-cancellation-signal/main.go](../lessons/103-cancellation-signal/main.go)
+
+**Original region**
 
 ```go
 	cancel()
@@ -34,35 +73,62 @@ Source extract:
 	}
 ```
 
-```sh
-GOTOOLCHAIN=local go run ./lessons/103-cancellation-signal/main.go
+**Replacement region**
+
+```go
+	select {
+	case <-ctx.Done():
+		fmt.Println("cancelled", errors.Is(ctx.Err(), context.Canceled))
+	default:
+		fmt.Println("pending")
+	}
+	cancel()
 ```
 
-The recorded Go 1.27.3 run produced this stdout:
+**Predict:** When the changed program reaches `select`, has either call to `cancel` executed? What line do you expect on stdout?
 
-```text
-cancelled true
-```
-
-The program exited 0 with empty stderr. At the select in this run, `Done` was already closed. The receive was ready, and `errors.Is(ctx.Err(), context.Canceled)` confirmed the reason. The `context.Context` contract permits `Done` to close after the cancel function returns. Code that needs to observe cancellation can wait for the receive before inspecting `Err()`. See `go doc context.Context`.
-
-For the **disposable hypothetical edit**, move only the explicit `cancel()` from before select to immediately after it; retain `defer cancel()`. Predict again, then repeat the command. Stdout becomes exactly:
+Repeat the same command. Recorded program stdout:
 
 ```text
 pending
 ```
 
-It also exits 0 with empty stderr. At select, neither explicit nor deferred cancellation has happened. No communication is ready, so default executes. Later cancellation does not revise an earlier observation. Deferred cancellation is cleanup on return, not an earlier signal.
-
-There is no worker here to finish. More generally, `CancelFunc` does not wait for work to stop or close arbitrary channels and files. That limitation motivates [the producer’s cancel-and-join sequence](../lessons/104-cancel-blocked-send/main.go).
+The program again exited successfully. Neither call had happened at the `select`, so `default` ran. Neither the later explicit call nor the deferred call can change that earlier observation. A cancel function does not wait for a worker to exit or close the worker's files and output channels. The next example adds a way out of a send and an explicit join.
 
 ## 2. Give an unmatched send an exit path, then join
 
-[The producer](../lessons/104-cancel-blocked-send/main.go) proposes exactly two integers on an unbuffered channel. Its controller receives `receiveCount` items, cancels, and waits. [TestCancelProducer](../lessons/104-cancel-blocked-send/main_test.go) checks the count, closure, and completion.
+`cancelProducer` returns a `producerResult`: `received` counts items, `closed` records whether a receive after draining found the channel closed, and `finished` records a write by the worker. The controller starts with `receiveCount` set to `1`, an unbuffered `out`, and a `finished` flag initially `false`. The worker offers `1`, then `2`. With an unbuffered channel, each `out <- item` needs a matching receive. Putting the send and `<-ctx.Done()` in the same `select` means cancellation can let the worker leave even when nobody is receiving. An ordinary blocking send outside the `select` would not observe that signal.
 
-Source extract:
+[104-cancel-blocked-send/main.go](../lessons/104-cancel-blocked-send/main.go)
 
 ```go
+const receiveCount = 1
+
+type producerResult struct {
+	received int
+	closed   bool
+	finished bool
+}
+
+func cancelProducer() producerResult {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	out := make(chan int)
+	var wg sync.WaitGroup
+	var finished bool
+```
+
+[104-cancel-blocked-send/main.go](../lessons/104-cancel-blocked-send/main.go)
+
+```go
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer func() {
+			// Only the producer closes its output, on either return path.
+			close(out)
+			finished = true
+		}()
 		for item := 1; item <= 2; item++ {
 			select {
 			case out <- item:
@@ -70,62 +136,129 @@ Source extract:
 				return
 			}
 		}
+	}()
 ```
 
-**Predict:** baseline `receiveCount` is 1. Can item 2 be sent before `Wait` returns? Would waiting itself release the worker?
+The controller cancels before calling [`WaitGroup.Wait`](https://pkg.go.dev/sync#WaitGroup). Here, *joining* means waiting for the one registered worker to call `Done`. After the join, `for range out` receives any remaining values until the channel is closed and drained. In `_, ok := <-out`, `_` discards the value and `ok` is false for a closed, drained channel. The test compares the count against the same constant that controls the initial receives, and checks both Boolean fields. The `main` wrapper discards the result, so running it alone would not check these conditions.
+
+[104-cancel-blocked-send/main.go](../lessons/104-cancel-blocked-send/main.go)
+
+```go
+	var result producerResult
+	for i := 0; i < receiveCount; i++ {
+		<-out
+		result.received++
+	}
+	// No further receiver exists before Wait; cancellation releases the send.
+	cancel()
+	// CancelFunc requests exit; Wait establishes completion and safe reads.
+	wg.Wait()
+	result.finished = finished
+
+	// Drain only after joining, so draining cannot enable another send.
+	for range out {
+		result.received++
+	}
+	_, ok := <-out
+	result.closed = !ok
+	return result
+}
+```
+
+[104-cancel-blocked-send/main_test.go](../lessons/104-cancel-blocked-send/main_test.go)
+
+```go
+func TestCancelProducer(t *testing.T) {
+	got := cancelProducer()
+	if got.received != receiveCount {
+		t.Errorf("received count = %d, want %d", got.received, receiveCount)
+	}
+	if !got.closed {
+		t.Error("output is not closed after drain")
+	}
+	if !got.finished {
+		t.Error("worker did not complete")
+	}
+}
+```
+
+**Predict:** After the controller receives item `1`, can the send of item `2` complete before `Wait` returns? What would let the worker exit if it reaches that second `select` before cancellation?
 
 ```sh
-GOTOOLCHAIN=local go test -v -count=1 -timeout=10s -run '^TestCancelProducer$' ./lessons/104-cancel-blocked-send
+go test -v -count=1 -timeout=10s -run '^TestCancelProducer$' ./lessons/104-cancel-blocked-send
 ```
 
-The recorded baseline passed with exit 0 and empty stderr. Confirm the test-run marker excerpt, rather than accepting a no-tests-matched success:
+Recorded test-harness excerpt (duration omitted):
 
 ```text
 === RUN   TestCancelProducer
+--- PASS: TestCancelProducer
 ```
 
-Durations vary. The silent `main` is not a substitute for these assertions.
+There is no more receiver before the join, so the second send cannot complete. Whether the worker reaches its second `select` before or after the call to `cancel`, the cancellation receive gives it a way to return. Its later-registered defer closes `out` and writes `finished = true` before the earlier-registered `Done` runs. `Done` synchronizes with the return from `Wait` that it unblocks, so the controller can safely read the flag. Draining after the join cannot enable another send, and there are no queued values on this unbuffered channel. The pass means the test ran and checked a count of one, closed output, and a finished worker; those fields aren't printed by the program.
 
-Trace the baseline:
+Now try abandoning the work before taking any item. The count expectation follows the same constant, so this one edit changes both the controller's initial receive demand and what the test expects.
 
-1. The controller's one receive pairs with the first send.
-2. The producer can reach its second proposal, but no further receiver exists before `Wait`. That send cannot complete.
-3. The controller cancels before waiting. The producer either observes cancellation on reaching select or is released from a select already waiting for an eligible case.
-4. Returning runs deferred output closure and writes `finished = true`, then runs deferred `wg.Done()`.
-5. `wg.Wait()` returns; only now does the controller read `finished` and drain output.
+In [104-cancel-blocked-send/main.go](../lessons/104-cancel-blocked-send/main.go)
 
-Draining **after joining** cannot accidentally enable a second send. The unbuffered channel has no queued item to discover. An extra receive confirms closed-and-drained status. Completion synchronization also orders the worker's `finished` write before the controller's read; cancellation alone would not justify that read. This is checked by [the producer test](../lessons/104-cancel-blocked-send/main_test.go).
+**Original region**
 
-For the **disposable hypothetical edit**, change only `const receiveCount = 1` to `const receiveCount = 0`. The expectation already uses that constant. With no initial receive, even the first send cannot proceed; cancellation still permits return, closure, and joining. Repeat the same command: the recorded variation passed with count 0, closed output, and finished worker, exit 0. This tests earlier abandonment, not an infinite generator or a new shutdown policy.
+```go
+const receiveCount = 1
+```
+
+**Replacement region**
+
+```go
+const receiveCount = 0
+```
+
+**Predict:** With no initial receive, can even item `1` get through? Which two checks besides the count must still succeed?
+
+Repeat the same test. Recorded test-harness excerpt (duration omitted):
+
+```text
+=== RUN   TestCancelProducer
+--- PASS: TestCancelProducer
+```
+
+The test now checked a count of zero, closed output, and a finished worker. With no receiver before the join, cancellation is the only way past the first `select`. The experiment changes when the controller abandons this finite producer, not the worker's cleanup obligations.
 
 ## 3. Cleanup is work that must precede completion
 
-The resource-owning worker extends the same finite lifecycle with a read-only [fixture](../lessons/105-cancel-owned-resource/fixture.txt). Inspect [the implementation](../lessons/105-cancel-owned-resource/main.go) and [TestCancelResource](../lessons/105-cancel-owned-resource/main_test.go). The producer opens `"fixture.txt"`, records the acquisition error, and registers file cleanup only after successful acquisition.
+This worker also owns a file. [`os.Open`](https://pkg.go.dev/os#Open) opens the read-only [fixture](../lessons/105-cancel-owned-resource/fixture.txt), whose content is `sample`. The relative name `fixture.txt` resolves to `lessons/105-cancel-owned-resource/fixture.txt` because [`go test`](https://pkg.go.dev/cmd/go#hdr-Test_packages) runs the test binary in the package directory even though you launch the command from the repository root. A root-level `go run` would not use that working directory or run the assertions.
 
-**Predict:** what evidence distinguishes an actual close from merely claiming cleanup happened?
+The result records the acquisition error, item count, output closure, number of close attempts, close error, and post-close read error. Only a successful open creates an owned handle. The worker registers `Done` and output closure before the open, and registers file cleanup only after a successful open. [`File.Close`](https://pkg.go.dev/os#File.Close) returns an error; the cleanup saves that result, then uses [`File.Read`](https://pkg.go.dev/os#File.Read) to probe the same handle. `var buffer [1]byte` makes a one-byte array, and `buffer[:]` gives `Read` a slice over that array. The byte count is discarded; the error is kept. `errors.Is` tests whether it matches [`os.ErrClosed`](https://pkg.go.dev/os#ErrClosed), including through a wrapper.
 
-```sh
-GOTOOLCHAIN=local go test -v -count=1 -timeout=10s -run '^TestCancelResource$' ./lessons/105-cancel-owned-resource
-```
-
-Start at the repository root. **The test binary runs with the lesson package directory as its working directory**, so the relative fixture path resolves there. Do not substitute root-level `go run`: it would not have the same fixture working directory or execute the assertions.
-
-The recorded baseline passed with exit 0 and empty stderr. Test-run marker excerpt:
-
-```text
-=== RUN   TestCancelResource
-```
-
-The ordering begins with these source extracts (separate portions of the worker):
+[105-cancel-owned-resource/main.go](../lessons/105-cancel-owned-resource/main.go)
 
 ```go
+const receiveCount = 1
+
+type resourceResult struct {
+	received     int
+	outputClosed bool
+	openErr      error
+	closeCalls   int
+	closeErr     error
+	readErr      error
+}
+```
+
+[105-cancel-owned-resource/main.go](../lessons/105-cancel-owned-resource/main.go)
+
+```go
+	wg.Add(1)
+	go func() {
+		// Defers run in reverse order: cleanup and output closure precede Done.
 		defer wg.Done()
 		defer close(out)
-```
-
-After successful acquisition, it registers:
-
-```go
+		file, err := os.Open("fixture.txt")
+		result.openErr = err
+		if err != nil {
+			// Failed acquisition creates no owned handle to close.
+			return
+		}
 		defer func() {
 			// This producer is the sole closer; retain actual cleanup evidence.
 			result.closeCalls++
@@ -135,52 +268,219 @@ After successful acquisition, it registers:
 		}()
 ```
 
-Reverse defer order yields this trace on cancellation: increment the close count, perform actual `file.Close()`, retain its error, attempt a read on the closed file, close output, then call `Done`. Only afterward can the controller's `Wait` return. The close result/count **and closed-read evidence precede both completion notification and the controller's post-join checks**.
+After registering file cleanup, the worker offers `1` and `2` with the same cancellable-send loop as before. The controller checks `ok` on its initial receive so an early closure, such as after a failed open, doesn't count as a received item. It requests cancellation, joins, then checks for closed output and returns the result. If opening failed, the test stops with the acquisition error rather than interpreting missing cleanup evidence as a successful release.
 
-[The test](../lessons/105-cancel-owned-resource/main_test.go) checks successful acquisition, received count 1, closed output, exactly one close call, nil close error, and `errors.Is(result.readErr, os.ErrClosed)`. A count alone establishes only that the counter changed. Keeping the actual error and checking the subsequent read gives concrete release evidence without treating platform-dependent error formatting as a contract.
+[105-cancel-owned-resource/main.go](../lessons/105-cancel-owned-resource/main.go)
 
-If opening fails, there is no owned handle to close, so file cleanup is never registered. Output closure and `Done` still run. The controller's receive checks `ok` and can stop on closure; the test reports acquisition failure instead of pretending resource release was verified. Cancellation does not bypass acquisition: even when requested early, this source reaches its open before the communication select. Inspect these boundaries in [the resource-owning worker](../lessons/105-cancel-owned-resource/main.go).
+```go
+	for i := 0; i < receiveCount; i++ {
+		if _, ok := <-out; !ok {
+			break
+		}
+		result.received++
+	}
+	// Cancellation releases an unmatched send; it does not join the producer.
+	cancel()
+	wg.Wait()
+	// Only after Wait may the controller inspect cleanup evidence and closure.
+	_, ok := <-out
+	result.outputClosed = !ok
+	return result
+}
+```
 
-For the **disposable hypothetical edit**, change only `const receiveCount = 1` to `const receiveCount = 0`. Repeat the exact test. The recorded variation passed, exit 0: no item is received, but acquisition, single successful close, closed-read evidence, output closure, and joining remain required. Early abandonment removes communication demand, not ownership obligations.
+[105-cancel-owned-resource/main_test.go](../lessons/105-cancel-owned-resource/main_test.go)
+
+```go
+func TestCancelResource(t *testing.T) {
+	result := cancelResource()
+	if result.openErr != nil {
+		t.Fatalf("acquisition failed: %v", result.openErr)
+	}
+	if result.received != receiveCount {
+		t.Errorf("received = %d, want %d", result.received, receiveCount)
+	}
+	if !result.outputClosed {
+		t.Error("output is not closed")
+	}
+	if result.closeCalls != 1 {
+		t.Errorf("close calls = %d, want 1", result.closeCalls)
+	}
+	if result.closeErr != nil {
+		t.Errorf("close failed: %v", result.closeErr)
+	}
+	if !errors.Is(result.readErr, os.ErrClosed) {
+		t.Errorf("post-close read error = %v, want os.ErrClosed", result.readErr)
+	}
+}
+```
+
+**Predict:** With `receiveCount` equal to `1` and the fixture present, which defers run between the worker leaving its send loop and the controller reading the result? What can the test learn from the read after `Close` that it can't learn from the counter alone?
+
+```sh
+go test -v -count=1 -timeout=10s -run '^TestCancelResource$' ./lessons/105-cancel-owned-resource
+```
+
+Recorded test-harness excerpt (duration omitted):
+
+```text
+=== RUN   TestCancelResource
+--- PASS: TestCancelResource
+```
+
+The test verified a successful open, one item received, closed output, one close attempt, a nil close error, and a read error matching `os.ErrClosed`. The counter alone would only show that it was incremented. The close result and probe give evidence about the actual handle without depending on the wording of an error. In [reverse defer order](https://go.dev/ref/spec#Defer_statements), the worker saves the file evidence first, closes `out` second, and calls `Done` last. The join puts all of that before the controller's post-join checks. On open failure, only the output closure and `Done` run: there is no handle to close.
+
+Try removing the initial receive while keeping the same fixture and test. The test's count expectation follows the constant; its resource checks do not change.
+
+In [105-cancel-owned-resource/main.go](../lessons/105-cancel-owned-resource/main.go)
+
+**Original region**
+
+```go
+const receiveCount = 1
+```
+
+**Replacement region**
+
+```go
+const receiveCount = 0
+```
+
+**Predict:** If the controller can cancel without taking an item, can cancellation skip the open in this implementation? Which resource checks should remain the same?
+
+Repeat the same test. Recorded test-harness excerpt (duration omitted):
+
+```text
+=== RUN   TestCancelResource
+--- PASS: TestCancelResource
+```
+
+The test accepted zero items and still verified the successful open, single successful close, closed-read error, and output closure. The open occurs before the worker reaches any cancellation check. Early abandonment removes the demand for an item, not the obligation to release an acquired handle and join the worker.
 
 ## 4. Cancellation does not outrank another ready case
 
-[The ready-set program](../lessons/106-simultaneous-readiness/main.go) cancels **before launch** and creates capacity-one output. A single joined worker performs one select. Predict the set of allowed results.
+A *ready set* is the set of communications that can proceed when a `select` chooses a case. `readySet` cancels the same kind of derived context as in the first lesson, this time before launching the worker. It makes `out` with capacity one and no initial items. `sendCh := out` copies the channel value, so both variables refer to the same channel, not two buffers. The single worker performs one `select` and owns closure of `out`. After joining the worker, the controller ranges over the output and uses `append` to collect each remaining value into `drained`, an initially nil `[]int` (a slice of integers with length zero). The function also returns `sendWasNil`, a Boolean recording whether the send operand was nil; the test uses it to choose the applicable assertions.
 
-Source extract:
+[106-simultaneous-readiness/main.go](../lessons/106-simultaneous-readiness/main.go)
 
 ```go
+func readySet() (sendWasNil bool, drained []int) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cancel()
+
+	out := make(chan int, 1)
+	sendCh := out
+	sendWasNil = sendCh == nil
+
+	var workers sync.WaitGroup
+	workers.Add(1)
+	go func() {
+		defer workers.Done()
+		// The worker alone closes the real output, even if the send operand is nil.
+		defer close(out)
 		select {
 		case <-ctx.Done():
 		case sendCh <- 7:
 		}
+	}()
 ```
 
-**Predict:** with closed `Done` and empty capacity-one output, is sending 7 illegal because cancellation appears first?
+[106-simultaneous-readiness/main.go](../lessons/106-simultaneous-readiness/main.go)
+
+```go
+	// Cancellation requests abandonment; Wait establishes completion after cleanup.
+	workers.Wait()
+	for value := range out {
+		drained = append(drained, value)
+	}
+	return sendWasNil, drained
+}
+```
+
+[106-simultaneous-readiness/main_test.go](../lessons/106-simultaneous-readiness/main_test.go)
+
+```go
+func TestReadySet(t *testing.T) {
+	sendWasNil, drained := readySet()
+	if sendWasNil {
+		if len(drained) != 0 {
+			t.Fatalf("nil send operand: unexpected drained values %v", drained)
+		}
+		return
+	}
+
+	// A single observation must belong to the legal set, not exhibit both outcomes.
+	if len(drained) == 0 {
+		return
+	}
+	if len(drained) != 1 || drained[0] != 7 {
+		t.Fatalf("ready send operand: unexpected drained values %v", drained)
+	}
+}
+```
+
+Use the [race-detector setup from the previous chapter](16-mutexes-races-and-the-detector.md) and the official [race detector requirements](https://go.dev/doc/articles/race_detector#Requirements): a supported platform, enabled cgo, and the required C toolchain. A build failure under `-race` is not a test result; dropping `-race` does not reproduce the instrumented run.
+
+**Predict:** When `Done` is already closed and the buffer is empty, which cases can proceed? Does putting cancellation first rule out a drained slice containing `7`?
 
 ```sh
-GOTOOLCHAIN=local go test -race -v -count=1 -timeout=10s -run '^TestReadySet$' ./lessons/106-simultaneous-readiness
+go test -race -v -count=1 -timeout=10s -run '^TestReadySet$' ./lessons/106-simultaneous-readiness
 ```
 
-This requires locally supported race instrumentation, including the platform/CGO/C compiler prerequisites established in the previous chapter. An instrumentation build failure is not an equivalent successful uninstrumented replay. The recorded instrumented run passed, exit 0, empty stderr, no race report. Test-run marker excerpt:
+Recorded test-harness excerpt (duration omitted):
 
 ```text
 === RUN   TestReadySet
+--- PASS: TestReadySet
 ```
 
-Both communications are ready: cancellation is receivable, and the buffer has space for 7 without a receiver. Select chooses among ready communications; case order gives no priority. Choosing cancellation leaves output empty after deferred closure. Choosing send leaves one buffered value; draining after joining yields `[7]`. [TestReadySet](../lessons/106-simultaneous-readiness/main_test.go) accepts **exactly empty or `[7]`**. It does not print which occurred, require both in one run, or establish fairness or a distribution.
+This instrumented run passed without a race report. Both cases are ready: the closed `Done` can be received from, and the buffer can accept `7` without a receiver. The [Go spec on select statements](https://go.dev/ref/spec#Select_statements) says one ready communication is chosen by uniform pseudo-random selection; source order does not give cancellation priority. If the cancellation receive is chosen, there is nothing to drain. If the send is chosen, closure leaves the buffered `7` available to drain. The test accepts exactly an empty sequence or `[7]`. It doesn't print which occurred, require both, or demonstrate fairness or a distribution across runs.
 
-For the **disposable hypothetical edit**, replace only `sendCh := out` with `var sendCh chan int = nil`. Keep real `out` for closure and draining. Repeat the same race-enabled command. A nil send operand disables that case; cancellation is the only eligible communication, so the sequence must be empty. The recorded variation passed without a race report, exit 0. The worker still closes its non-nil output before `Done`. Disabling a communication operand does not relinquish closure ownership.
+Now change only the operand used for sending. `var sendCh chan int = nil` gives it the nil channel value. Unlike a closed channel, which is ready for a receive, a nil channel is never ready for communication. The worker still has the real, non-nil `out` to close, and the test already has a separate assertion for a nil send operand.
+
+In [106-simultaneous-readiness/main.go](../lessons/106-simultaneous-readiness/main.go)
+
+**Original region**
+
+```go
+	sendCh := out
+```
+
+**Replacement region**
+
+```go
+	var sendCh chan int = nil
+```
+
+**Predict:** With the send operand nil but the real output still open at launch, which case can proceed? What must the controller drain after joining?
+
+Repeat the same race-enabled command. Recorded test-harness excerpt (duration omitted):
+
+```text
+=== RUN   TestReadySet
+--- PASS: TestReadySet
+```
+
+The run passed without a race report. The only ready case was cancellation, and the test required an empty sequence. The worker still closed the real output before calling `Done`; otherwise the drain could block. Disabling a send did not transfer or remove closure ownership.
 
 ## Comprehension checks
 
-1. **Does `cancel()` make cleanup results safe to read immediately?** No. The producer’s controller uses [Wait after cancel](../lessons/104-cancel-blocked-send/main.go) to establish completion and order result reads. A request is not a join.
-2. **Why register `Done` before file cleanup?** Defers execute in reverse order. [The resource-owning worker](../lessons/105-cancel-owned-resource/main.go) must retain close and closed-read evidence before notifying completion.
-3. **Is `[7]` a failure after pre-launch cancellation?** No. Both cases in [the worker’s select](../lessons/106-simultaneous-readiness/main.go) are ready. The unchanged test permits empty or `[7]`; only the nil-send variant requires empty.
-4. **Does any nonzero exit prove blocking or a race?** No. When checking [producer completion](../lessons/104-cancel-blocked-send/main_test.go) or running the ready-set test under `-race`, inspect the cause: compile failure or vet rejection can prevent tests running; assertion failure means an expectation failed; panic, timeout/blocking, and race reports are different evidence. None is interchangeable. The recorded baseline and changed runs all passed.
+1. In [the producer](../lessons/104-cancel-blocked-send/main.go), why can't the controller read `finished` safely just because it called `cancel()`? What makes the actual read safe?
+2. In [the file worker](../lessons/105-cancel-owned-resource/main.go), why is `Done` deferred before file cleanup is registered? Why does the test check more than the close count?
+3. In [the one-select worker](../lessons/106-simultaneous-readiness/main.go), is `[7]` a failure after pre-launch cancellation? What changes when the send operand is nil?
+4. If a named test command exits nonzero, does that alone tell you whether the worker blocked or raced? What evidence would you look for?
+
+**Answer 1.** Cancellation requests exit; it does not wait for the write. The worker writes `finished` before `Done`, and the controller reads it after `Wait` returns.
+
+**Answer 2.** Defers run in reverse registration order, so the file evidence is saved and the output is closed before `Done` notifies the joiner. A counter cannot establish that `Close` succeeded or that the same handle now rejects reads as closed.
+
+**Answer 3.** No. In the baseline the empty buffer makes the send ready alongside cancellation, so `[7]` and an empty sequence are both legal. A nil send operand removes the send from consideration, leaving only the empty sequence.
+
+**Answer 4.** No. A compiler or vet diagnostic can prevent the test from running. A named `RUN` and assertion failure identify a test that ran and rejected its result. A timeout with blocked goroutine stacks and a race report with conflicting accesses are different kinds of evidence; the exit code alone doesn't identify either.
 
 ## Closing boundary: define requirements before composing
 
-Cancellation, closure, cleanup, and joining have separate jobs. When cancellation and a send are both ready, this worker promises neither stricter admission nor a different shutdown policy. Further design starts with a requirement that the existing behavior cannot meet. For ordinary first-match search, the [benchmark evidence](13-generics-library-choice-and-benchmarks.md#retained-observations-not-a-new-winner) supports `slices.Index`. A new structure would need a justified experiment, and composition would need its result and a separate protocol.
+The previous chapter separated locking from joining. Now you can also separate the stop request, the worker's way out of communication, resource release, and the join that makes cleanup results safe to read. If a design requires that no item be accepted once cancellation has been requested, write that requirement down: this ready-set example doesn't provide it merely by listing the cancellation case first.
 
-For optional further reading, choose a topic from the [advanced-core teaching companion](../extensions/advanced-core/course/README.md).
+Use the same habit when choosing what to build next. For ordinary first-match search, the [retained benchmark evidence](13-generics-library-choice-and-benchmarks.md#retained-observations-not-a-new-winner) supports using `slices.Index`; a new structure needs a reason and an experiment, and combining it with concurrent workers needs a separate protocol. For optional next topics, see the [advanced-core teaching companion](../extensions/advanced-core/course/README.md).

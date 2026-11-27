@@ -12,7 +12,6 @@ func rendezvous() int {
 	workers.Add(1)
 	go func() {
 		defer workers.Done()
-		// Without go, this send blocks before the caller can reach its receive.
 		values <- 7
 	}()
 

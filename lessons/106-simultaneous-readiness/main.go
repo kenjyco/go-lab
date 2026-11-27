@@ -20,7 +20,6 @@ func readySet() (sendWasNil bool, drained []int) {
 		defer workers.Done()
 		// The worker alone closes the real output, even if the send operand is nil.
 		defer close(out)
-		// Cancellation has no priority over a ready send; a nil send is disabled.
 		select {
 		case <-ctx.Done():
 		case sendCh <- 7:

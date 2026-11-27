@@ -4,19 +4,28 @@
 
 ## Prerequisites: separate readiness from completion
 
-Bring three ideas from the previous chapter: channel values can refer to one shared communication object; buffered communication depends on available space or queued values; and a receive is not a join. You also need zero values, two-result assignment, `range`, deferred calls, and named `testing.T` tests. Now ask: **what state makes this particular operation ready?**
+Last chapter, you used `Wait` to join a worker because receiving one value didn't tell you whether the worker had finished. Here the central question is: **given a channel's state, which operation can proceed now, and what does that operation tell you about the stream or the worker?** An operation is *ready* if it can proceed without waiting.
 
-Start with a [single-goroutine program](../lessons/096-select-readiness/main.go) to isolate readiness from scheduling. Follow [producer-owned closure and a finite range](../lessons/097-producer-closure/main.go), inspect [the receive presence flag](../lessons/098-closed-receive/main.go), then compare [nil and closed channels](../lessons/099-nil-channel/main.go). Closing, draining, and joining are three distinct events.
+Bring the previous chapter's channel basics: variables can refer to the same channel, a buffer has a fixed capacity, and a goroutine can signal completion through a `sync.WaitGroup`. You should also be comfortable with zero values, `:=` and `=`, `for` loops, deferred calls, and reading a named `testing.T` test. We'll introduce the channel-specific forms of `select`, `range`, and two-result receive where they first appear.
 
-Use installed **Go 1.27 or newer**. All commands below start at the **repository root**, including when working in a disposable copy. `GOTOOLCHAIN=local` selects the installed toolchain instead of downloading one. This prefix is POSIX shell syntax; other shells need their equivalent environment-variable syntax.
+Use installed **Go 1.27 or newer** and run commands from the repository root (the directory containing `go.mod`). Apply alternatives only in a [disposable practice copy](README.md#create-a-disposable-practice-checkout), run the same command from that copy's root, and restore the baseline before moving to another alternative. The quoted test selector works as written in a POSIX shell or PowerShell; for Windows `cmd`, see the [shell and test instructions](../OPERATORS-GUIDE.md#run-tests-that-actually-check-behavior).
 
-Before each replay, predict the outcome. All controlled variants below are **disposable hypothetical edits**, never changes to the baseline. Repeat the same command in the disposable copy, inspect its exit status directly, and then rerun the unchanged baseline. The successful replays described here exit 0 with empty stderr. The finite `go run` programs need no external timeout; the producer experiment uses its named test with a finite timeout.
+The outputs and test excerpts below are historical observations from Go 1.27.3; compare them with what you see after making your predictions.
 
 ## 1. A select asks what can proceed now
 
-Read [the buffered select](../lessons/096-select-readiness/main.go). The program first creates a capacity-one channel and sends 7 into it. It then reaches this source extract:
+A [`select` statement](https://go.dev/ref/spec#Select_statements) chooses one channel operation from its `case` clauses. A send case such as `case ch <- 8:` must be able to send before its body can run. If no communication can proceed, `select` takes `default` if present; without `default`, it waits. `default` is neither a timer nor a competing choice when a communication case is ready.
+
+This program has just one goroutine accessing `ch`. `make(chan int, 1)` gives it one buffer slot, and the send of `7` happens before the `select` tries to send `8`.
+
+[096-select-readiness/main.go](../lessons/096-select-readiness/main.go)
 
 ```go
+func main() {
+	ch := make(chan int, 1)
+	ch <- 7
+
+	// Default is eligible only when no communication case can proceed.
 	select {
 	case ch <- 8:
 		fmt.Println("sent")
@@ -25,52 +34,74 @@ Read [the buffered select](../lessons/096-select-readiness/main.go). The program
 	}
 ```
 
-**Predict:** is the send chosen because it appears before `default`, or is the buffer already full?
+After the branch, the program drains the buffer without printing its contents. For a channel, [`len(ch)`](https://go.dev/ref/spec#Length_and_capacity) counts elements currently queued, not slots or future sends. A bare `<-ch` receives a value and discards it; the loop does that once for each element counted in `queued`.
 
-```sh
-GOTOOLCHAIN=local go run ./lessons/096-select-readiness/main.go
-```
-
-Exact stdout:
-
-```text
-full
-```
-
-Trace the states rather than reading `select` as an ordinary conditional chain:
-
-1. `make` creates one empty slot.
-2. Sending 7 occupies that slot.
-3. The select's send of 8 requires another free slot. None exists.
-4. No communication case can proceed, so `default` executes. The attempted send does not enqueue 8.
-5. The final drain removes the one queued value, 7.
-
-`default` is not a timer and does not wait for a future opportunity. It is selected when no communication case is ready. Conversely, when a communication case is ready, `default` is not an alternative selected merely because of where it appears. These are language rules; this sequential example makes their consequence deterministic.
-
-For the **disposable hypothetical edit**, change only `make(chan int, 1)` to `make(chan int, 2)`. Predict before repeating the exact command. The first send now leaves one free slot, so the select sends 8 and prints exactly:
-
-```text
-sent
-```
-
-This replay also exits 0. The unchanged drain handles both versions. Source extract:
+[096-select-readiness/main.go](../lessons/096-select-readiness/main.go)
 
 ```go
+	// len counts queued values. Only this goroutine accesses the channel,
+	// so this snapshot bounds a stable drain for either capacity.
 	queued := len(ch)
 	for i := 0; i < queued; i++ {
 		<-ch
 	}
 ```
 
-In the baseline, `queued` is 1; in the variant, it is 2. `len(ch)` counts queued elements, not capacity or future sends. The snapshot is safe as a bound here because **only this goroutine accesses the channel**. A concurrent consumer could change occupancy after a length check; this program does not establish `len` as a concurrent synchronization technique.
+**Predict:** When the `select` is reached, is there room for `8`? Which branch will print, and what will the drain remove?
 
-The important limit of [this select](../lessons/096-select-readiness/main.go) is that there is only one communication case. It does not experimentally compare two ready cases. Multiple ready cases do **not** acquire source-order priority, and this example supplies no fairness or scheduling evidence. Reason about readiness first, not textual position.
+```sh
+go run ./lessons/096-select-readiness/main.go
+```
+
+Observed program stdout:
+
+```text
+full
+```
+
+The send of `7` occupies the only slot. The send case can't proceed, so `default` runs without enqueuing `8`. The drain counts and removes just `7`.
+
+Now give the same program one extra buffer slot, leaving the first send and the drain alone.
+
+In [096-select-readiness/main.go](../lessons/096-select-readiness/main.go)
+
+**Original region**
+
+```go
+	ch := make(chan int, 1)
+```
+
+**Replacement region**
+
+```go
+	ch := make(chan int, 2)
+```
+
+**Predict:** After the send of `7`, which case can run now? How many receives will the drain perform? Rerun the same command and compare.
+
+Observed program stdout with the edit:
+
+```text
+sent
+```
+
+The second slot lets the send case enqueue `8`; the loop drains `7` and `8`. The length snapshot works here because nothing else accesses the channel. With concurrent senders or receivers, occupancy can change after a length check; `len` isn't a substitute for synchronization. This example has only one communication case. The spec says a choice among multiple ready communications is uniform pseudo-random, not ordered by source position. This run tells us nothing about scheduling or fairness over repeated choices.
 
 ## 2. Closure ends the stream, not necessarily the task
 
-The [channel-range example](../lessons/097-producer-closure/main.go) and [TestProducerClosure](../lessons/097-producer-closure/main_test.go) add one producer. The capacity-two channel can hold its entire production of 1 and 2. Producer extract:
+The next program has one producer and one consumer. `productionCount` is `2`, so the producer's loop sends `1` and then `2`. The buffer has two slots, enough to hold both even if the consumer hasn't started receiving. The function header names the two `int` results, `total` and `count`, which start at zero. `wg.Add(1)` registers one task before `go func() { ... }()` starts it, and `defer wg.Done()` registers a completion signal to run when that function returns.
+
+The built-in [`close(values)`](https://go.dev/ref/spec#Close) marks the end of sends on `values`. The sole producer owns closure here: it knows its send loop is finished. The receiver doesn't close the channel. This arrangement doesn't tell you how to coordinate closing with multiple producers.
+
+[097-producer-closure/main.go](../lessons/097-producer-closure/main.go)
 
 ```go
+const productionCount = 2
+
+func producerClosure() (total, count int) {
+	values := make(chan int, 2)
+	var wg sync.WaitGroup
+	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		for value := 1; value <= productionCount; value++ {
@@ -81,27 +112,12 @@ The [channel-range example](../lessons/097-producer-closure/main.go) and [TestPr
 	}()
 ```
 
-Closure is a statement about the stream: the producer has finished sending. The sole producer can establish that fact because its loop is finished before it closes the channel. The receiver does not own the production schedule and does not close this channel. This is the ownership arrangement of this program, not a multiple-producer closing policy.
+[`for value := range values`](https://go.dev/ref/spec#For_range) receives successive elements from the channel and runs the loop body for each one. It can wait if the channel is open and no element is available; closure gives it a way to detect the end without reserving an integer as a stop signal. After the loop, [`wg.Wait()`](https://pkg.go.dev/sync#WaitGroup.Wait) waits for the registered task to signal completion.
 
-**Predict:** will closing discard buffered values? Will a receiver's range need a separate sentinel integer to stop?
-
-```sh
-GOTOOLCHAIN=local go test -v -count=1 -timeout=10s -run '^TestProducerClosure$' ./lessons/097-producer-closure
-```
-
-The test passes, asserting total 3 and count 2. Its harness includes this marker excerpt:
-
-```text
-=== RUN   TestProducerClosure
-```
-
-Confirm that the named test actually ran. A no-tests-matched success establishes nothing, and test durations are not portable expected output. `main` prints nothing; this test, rather than terminal output from `main`, observes the returned results.
-
-Consider two legal traces. The producer might enqueue both values and close before the receiver runs. Alternatively, the receiver might consume 1 before the producer sends 2. In both traces, closing preserves every queued element. The receiver obtains 1 and 2 in send order; its next iteration ends the range once the channel is closed **and drained**. Closure is not an extra integer and does not contribute to the count.
-
-Receiver and join extract:
+[097-producer-closure/main.go](../lessons/097-producer-closure/main.go)
 
 ```go
+	// Closing preserves buffered values; range ends only after closure and drain.
 	for value := range values {
 		total += value
 		count++
@@ -109,92 +125,225 @@ Receiver and join extract:
 	// Range termination is not a join; Wait separately establishes task completion.
 	wg.Wait()
 	return total, count
+}
 ```
 
-The ordering matters. The producer closes before leaving its function; deferred `Done` runs on departure. The receiver can observe closure and finish its range before that deferred completion has occurred. `Wait` separately establishes the tracked task's completion. Stream exhaustion and task completion may be close together here, but they are not interchangeable contracts.
+The program's `main` calls the function and ignores its results; it prints nothing. The test calls the same function and checks both results. `t.Errorf` records a test failure if a result differs from its expected value, so a correct sum alone isn't enough.
 
-For the **disposable hypothetical edit**, change `productionCount` from 2 to 0 and change the test's expected total and count from 3 and 2 to 0 and 0. Keep the capacity, close, range, and join unchanged. Repeat the same bounded test command. It passes: the loop sends nothing, the producer still closes, the range executes zero iterations, and `Wait` still joins the producer.
+[097-producer-closure/main_test.go](../lessons/097-producer-closure/main_test.go)
 
-Those paired expectation changes describe a new valid input case. Changing production alone would leave stale assertions; that would be an assertion failure, not evidence that closing an empty stream blocks. The baseline and controlled variant actually exercised here both pass. Neither requires a blocking experiment or a panic experiment.
+```go
+package main
+
+import "testing"
+
+func TestProducerClosure(t *testing.T) {
+	total, count := producerClosure()
+	if total != 3 {
+		t.Errorf("total mismatch: got %d", total)
+	}
+	if count != 2 {
+		t.Errorf("count mismatch: got %d", count)
+	}
+}
+```
+
+The command selects just `TestProducerClosure` with the anchored `-run` pattern. `-v` shows the named test, `-count=1` runs it without reusing a cached result, and `-timeout=10s` bounds the test run.
+
+**Predict:** Suppose the producer closes the channel before the consumer receives anything. What total and count should the function return? Does the range need another integer to tell it to stop?
+
+```sh
+go test -v -count=1 -timeout=10s -run '^TestProducerClosure$' ./lessons/097-producer-closure
+```
+
+Observed test-harness markers (the duration is omitted):
+
+```text
+=== RUN   TestProducerClosure
+--- PASS: TestProducerClosure
+```
+
+The named test ran and both checks held: total `3`, count `2`. The consumer might receive `1` before `2` is sent, or both values might be queued at close. Either way, close preserves queued elements, and the consumer receives them in send order. The range ends when the channel is **closed and drained**—no queued elements remain. Closure isn't itself an element.
+
+The producer closes before its deferred `Done` runs. The consumer can therefore leave the range before the completion signal. `Wait` supplies the separate join here: it confirms the signal has happened before returning the results. The test checks the results, not which goroutine ran first.
+
+Try the same protocol with an empty stream. Apply both replacements together in the practice copy: the input changes in the producer and the corresponding expectations change in the test.
+
+In [097-producer-closure/main.go](../lessons/097-producer-closure/main.go)
+
+**Original region**
+
+```go
+const productionCount = 2
+```
+
+**Replacement region**
+
+```go
+const productionCount = 0
+```
+
+In [097-producer-closure/main_test.go](../lessons/097-producer-closure/main_test.go)
+
+**Original region**
+
+```go
+	if total != 3 {
+		t.Errorf("total mismatch: got %d", total)
+	}
+	if count != 2 {
+```
+
+**Replacement region**
+
+```go
+	if total != 0 {
+		t.Errorf("total mismatch: got %d", total)
+	}
+	if count != 0 {
+```
+
+**Predict:** With no values to send, what lets the range stop? What results should the test see, and is the join still needed to establish task completion? Use the same bounded test command.
+
+Observed test-harness markers (the duration is omitted):
+
+```text
+=== RUN   TestProducerClosure
+--- PASS: TestProducerClosure
+```
+
+The send loop never runs. The producer still closes the channel, so the consumer's range executes zero iterations, leaving total and count at `0` and `0`. The consumer still joins through `Wait`. Editing only production would leave the old expectations and fail the assertions; that would not show that closing an empty stream blocks. Neither run is a blocking or panic experiment.
 
 ## 3. A zero payload is still a real element
 
-A range hides the receive's presence decision. The [two-result receive](../lessons/098-closed-receive/main.go) makes it explicit. In a single goroutine, the program creates a capacity-one channel, sends integer 0, and closes it. First receive extract:
+Channel range handles the end-of-stream decision for you. A [two-result receive](https://go.dev/ref/spec#Receive_operator), `value, ok := <-ch`, exposes it: `value` is an `int` here, and the Boolean `ok` tells you whether you received an actual element. At the second receive, `value, ok = <-ch` assigns to the same variables instead of declaring new ones.
+
+This program uses one goroutine and a one-slot buffer, so it can send `0` before it reaches either receive. It closes the channel between the send and the receives; there is no worker to join.
+
+[098-closed-receive/main.go](../lessons/098-closed-receive/main.go)
 
 ```go
+func main() {
+	// Capacity one lets this goroutine send before receiving; no worker needs joining.
+	ch := make(chan int, 1)
+	ch <- 0
+	close(ch)
+
+	// Closing preserves buffered values: ok reports an actual element, even zero.
 	value, ok := <-ch
 	fmt.Println(value, ok)
+
+	// Use ok to distinguish an element from the zero value returned after exhaustion.
+	value, ok = <-ch
+	fmt.Println(value, ok)
+}
 ```
 
-**Predict both lines before running:** if the integer is zero, how can the receiver distinguish the sent element from exhaustion?
+**Predict:** What pair will each `Println` print? Can the integer alone tell you which receive got the element the program sent?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/098-closed-receive/main.go
+go run ./lessons/098-closed-receive/main.go
 ```
 
-Exact stdout:
+Observed program stdout:
 
 ```text
 0 true
 0 false
 ```
 
-At the first receive the channel is already closed, but still contains the sent 0. Receiving that actual element gives `ok == true`. At the second receive it is closed and empty, so the receive proceeds immediately with the element type's zero value and `ok == false`.
+The first receive takes the queued `0`, a real element even though the channel is already closed. For the second receive the channel is closed and empty, so the receive returns immediately with `0`, the zero value of `int`, and `false`. `ok` reports the presence of an element, not whether the channel is open. That's also why ranging over a channel doesn't mistake a sent zero for the end of the stream.
 
-Thus `ok` does **not** simply answer “is this channel currently open?” It distinguishes an actual received element from a zero returned because the channel is closed and drained. Looking only at the integer loses that distinction. This also explains the producer example’s range: buffered elements remain available after close, and exhaustion is not confused with receiving an integer zero.
+Now remove the initial send while keeping the close and both receives.
 
-For the **disposable hypothetical edit**, remove only the initial `ch <- 0`. Keep allocation, close, and both receives. Repeat the same command. Exact stdout becomes:
+In [098-closed-receive/main.go](../lessons/098-closed-receive/main.go)
+
+**Original region**
+
+```go
+	ch <- 0
+	close(ch)
+```
+
+**Replacement region**
+
+```go
+	close(ch)
+```
+
+**Predict:** Will the second receive wait once the first has already observed exhaustion? What will the two pairs be? Rerun the same command.
+
+Observed program stdout with the edit:
 
 ```text
 0 false
 0 false
 ```
 
-Both receives now encounter the closed-and-drained state. The second receive does not block just because the first one already observed exhaustion. No worker exists in this specimen, so there is no separate task to join. Sends on closed channels and recovery are outside this receive experiment; do not turn this receive experiment into a different failure experiment.
+Both receives find the same closed-and-drained state. Observing exhaustion doesn't consume it or make the next receive wait. Keep this a receive experiment: sending on a closed channel panics, and neither that panic nor recovery is part of this replay.
 
 ## 4. Nil disables communication; closed enables receive
 
-The [nil-channel select](../lessons/099-nil-channel/main.go) starts with the channel type's zero value. Source extract:
+`var ch chan int` declares a channel variable without allocating a channel. Its [zero value](https://go.dev/ref/spec#The_zero_value) is `nil`: there is no communication object for a send or receive to use. That isn't the same as using `make(chan int)` to allocate an open, unbuffered channel. The program puts the two-result receive directly in a `select` case; its `value` and `ok` are available inside that case's body.
+
+[099-nil-channel/main.go](../lessons/099-nil-channel/main.go)
 
 ```go
+func main() {
+	// A channel's zero value is nil; neither send nor receive can proceed.
 	var ch chan int
-```
 
-This declares a nil channel; it does not allocate an open channel or close one. Select extract:
-
-```go
 	select {
 	case value, ok := <-ch:
 		fmt.Println("received", value, ok)
 	default:
-		// With no ready communication, default runs: no blocking or spin loop.
 		fmt.Println("default")
 	}
+}
 ```
 
-**Predict:** does “no values available” mean an immediate `0 false`, or an operation that cannot proceed?
+**Predict:** Does the lack of a queued value here make the receive ready with `0 false`, or does the `select` take another branch?
 
 ```sh
-GOTOOLCHAIN=local go run ./lessons/099-nil-channel/main.go
+go run ./lessons/099-nil-channel/main.go
 ```
 
-Exact stdout:
+Observed program stdout:
 
 ```text
 default
 ```
 
-A nil channel's send and receive operations cannot proceed. Here its receive case is disabled, so `default` runs. Nothing is polled repeatedly: there is one select, no loop, and no waiting.
+A receive on a nil channel cannot proceed, so the only communication case is disabled and `default` runs. This is one decision, not repeated polling: there's no loop.
 
-For the **disposable hypothetical edit**, replace only `var ch chan int` with a newly made channel followed immediately by closing it: use `ch := make(chan int)` and then `close(ch)`. Leave the select unchanged. Repeat the command; exact stdout is:
+Now compare that nil channel with a newly allocated channel closed before any sends. Closing the allocated channel doesn't require a matching sender or receiver. Leave the `select` unchanged.
+
+In [099-nil-channel/main.go](../lessons/099-nil-channel/main.go)
+
+**Original region**
+
+```go
+	var ch chan int
+```
+
+**Replacement region**
+
+```go
+	ch := make(chan int)
+	close(ch)
+```
+
+**Predict:** Both versions start the `select` with no queued elements. Does the receive become ready in this version, and which line should print? Rerun the same command and compare.
+
+Observed program stdout with the edit:
 
 ```text
 received 0 false
 ```
 
-The initialized, closed-and-drained channel has a ready receive. Therefore the communication case executes and `default` does not.
+The channel now exists and is closed and drained. Its receive is ready, so `default` isn't eligible.
 
-Compare the states in [the nil-channel select](../lessons/099-nil-channel/main.go) and [the buffered receives](../lessons/098-closed-receive/main.go):
+Compare the [nil-channel select](../lessons/099-nil-channel/main.go) with the [buffered receives](../lessons/098-closed-receive/main.go):
 
 | State at receive | Can the receive proceed? | Result when it proceeds |
 | --- | --- | --- |
@@ -203,15 +352,23 @@ Compare the states in [the nil-channel select](../lessons/099-nil-channel/main.g
 | Buffered element available | Yes | That element, `true` |
 | Closed and drained | Yes | Element type's zero, `false` |
 
-Open-empty and nil can both leave a receive unready at this moment, but for different reasons. An open channel can subsequently accept communication. A nil channel has no communication object. Closed-and-drained is different again: it is ready, not disabled. These are semantic distinctions, not observations about which goroutine happens to run fastest. This chapter does not run direct nil blocking or nil-close experiments.
+An open, empty channel can become ready when a sender participates. A nil channel has no object on which communication can take place. A closed-and-drained channel is ready to report exhaustion immediately. These are rules about channel state, not claims about which goroutine runs fastest. Keep the `default` in the nil replay; this chapter doesn't test direct nil blocking or closing a nil channel.
 
 ## Comprehension checks
 
-1. **Why does increasing capacity in the send example change the printed branch?** In [the program](../lessons/096-select-readiness/main.go), the initial send occupies one slot. The variation changes only total space: capacity two leaves room for 8. Source order never supplies that space.
-2. **Can the consumer return immediately after range without its explicit join?** That would remove a separate guarantee. [The producer](../lessons/097-producer-closure/main.go) closes before deferred `Done`; range can finish in between. Only the join confirms the worker has finished.
-3. **Does `0 true` prove the channel is still open?** No. [The program closes the channel before either receive](../lessons/098-closed-receive/main.go). The presence flag identifies a real buffered element, even when its value is zero and the channel is already closed.
-4. **Why doesn't the closed-channel variant select `default`?** [Its receive case](../lessons/099-nil-channel/main.go) becomes ready after the controlled initialization change. A closed-and-drained channel yields zero and false immediately; only the nil baseline disables that case.
+1. In the send example, why does changing capacity but leaving the order of statements alone change the selected branch?
+2. In the producer example, what guarantee would be lost if the consumer returned as soon as the range ended?
+3. In the two-result receive example, does `0 true` prove that the channel is still open?
+4. In the last example, neither version has a queued element. Why can only one version take the receive case?
+
+**Answer 1.** The send of `7` occupies one slot in both versions. Only the capacity-two version has space left for `8`, so only there is the send case ready.
+
+**Answer 2.** The consumer would no longer wait for the producer's `Done`. Closure can end the range before the producer's deferred completion signal runs.
+
+**Answer 3.** No. The channel is already closed at both receives. `true` means the first receive took the actual buffered element, whose payload was `0`.
+
+**Answer 4.** The nil channel cannot perform a receive at all. The allocated, closed-and-drained channel can immediately report exhaustion with `0 false`.
 
 ## Carry forward
 
-Keep four questions separate: which operation is ready, whether a payload was actually received, who owns stream closure, and whether the producing task has completed. The [joined producer](../lessons/097-producer-closure/main.go) is the bridge to the next chapter: observing a stream event is not a substitute for the synchronization contract needed before reading shared state. These successful replays establish readiness and termination behavior—not a race diagnosis, a fairness guarantee, or source-order priority among multiple ready cases.
+Ask four separate questions: Which operation is ready? Did a receive deliver an element? Who knows when to close the stream? What establishes task completion? The [joined producer](../lessons/097-producer-closure/main.go) separates the last two: the end of a stream isn't a substitute for waiting on the work you need done. In [Mutexes, races, and the detector](16-mutexes-races-and-the-detector.md), you'll use that distinction again: protecting shared state and waiting for workers solve different problems. These runs explain channel readiness and termination, not race freedom, fairness, or priority among ready cases.

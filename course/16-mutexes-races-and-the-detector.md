@@ -4,21 +4,26 @@
 
 ## Prerequisites and the question to carry forward
 
-The previous chapter separated stream closure from task completion. Now separate **task completion from safe shared updates**. You need goroutine launch, closures that share captured variables, pointer receivers, deferred calls, `WaitGroup.Add`/`Done`/`Wait`, and named tests. In particular, remember that launching a goroutine does not wait for its result.
+In the previous chapter, closing a stream was not the same as waiting for its producer. This chapter asks a related question: **If you wait for every worker to finish, what still has to order their accesses to a shared variable?** You should be able to read a `go` launch, a closure that captures a variable, a deferred call, a pointer receiver, a `WaitGroup` join, and a named test that checks a result with `t.Fatalf`. You do not need prior experience with mutexes or the race detector.
 
-Start by checking [local instrumented execution](../lessons/100-race-tool-smoke/main.go), protect [a complete counter update](../lessons/101-guarded-counter/main.go), then use [a separate safe baseline](../lessons/102-race-negative/main.go) for a disposable unsafe variation. For each shared value ask, **what orders every conflicting access?**
+Use Go 1.27 or newer and run commands from the repository root containing `go.mod`. Try each alternative only in a [practice copy](README.md#create-a-disposable-practice-checkout), from its corresponding root, with the same command and selector; restore the baseline before moving on. The single quotes around test selectors work in a POSIX shell or PowerShell; for `cmd.exe` quoting and test setup, see the [shell and test instructions](../OPERATORS-GUIDE.md#run-tests-that-actually-check-behavior).
 
-Use installed **Go 1.27 or newer**. Every command below starts at the **repository root**, or the root of a disposable copy. `GOTOOLCHAIN=local` selects the installed toolchain rather than downloading one. This environment prefix is POSIX shell syntax; other shells require equivalent environment-variable syntax.
-
-Keep the baseline unchanged. All controlled variants are **disposable hypothetical edits**, applied only in a disposable copy. For each, predict first, repeat its exact test command, retain output and the command's exit status directly, then rerun the unchanged baseline. Do not mask a failure with a successful pipeline. The commands retain their test timeouts; no external timeout utility is needed.
+The historical output excerpts in this chapter were recorded with Go 1.27.3.
 
 ## 1. Establish that the race-enabled test really executes
 
-First establish that a race-instrumented test can run on your machine. Race detection requires instrumentation supported by the local target and toolchain environment. Record Go version, OS/architecture, CGO configuration, and C compiler availability/version. A supported platform and an enabled CGO setting are **metadata**, not proof that a race-enabled binary builds and runs. Even a compiler name does not establish that the compiler works. Conversely, one platform's successful run is not a promise about another platform.
+A **data race** occurs when two goroutines access the same memory location, at least one access is a write, and the accesses are not ordered by synchronization (for the ordinary variable reads and writes here). The [Go Memory Model](https://go.dev/ref/mem) defines that ordering. The `-race` flag builds a test binary with instrumentation: extra checks that track accesses and synchronization as the program runs. See the official [Data Race Detector requirements](https://go.dev/doc/articles/race_detector#Requirements) for supported OS/architecture combinations, enabled cgo, and C compiler requirements. Use the [race setup instructions](../OPERATORS-GUIDE.md#verify-race-instrumentation-before-advanced-exercises) to check the installed Go version, target, cgo setting and C compiler. Those details tell you whether the setup looks plausible; they don't establish that an instrumented test actually ran.
 
-The decisive check is [TestRaceSmoke](../lessons/100-race-tool-smoke/main_test.go) actually running with `-race`. The [program](../lessons/100-race-tool-smoke/main.go) has one worker and one shared result. Source extract:
+Here `var result int` starts at zero. The caller registers one worker with `Add(1)` before launching it; registering first prevents `Wait` from seeing an empty group before the worker is counted. The closure writes to the caller's `result`, not a separate copy. `defer wg.Done()` registers the completion call when the worker starts; the call itself runs as the worker returns, after the assignment. To **join** the worker is to wait for its completion signal before continuing. The [`sync.WaitGroup` documentation](https://pkg.go.dev/sync#WaitGroup) explains how `Done` synchronizes with the return of `Wait` that it unblocks.
+
+[100-race-tool-smoke/main.go](../lessons/100-race-tool-smoke/main.go)
 
 ```go
+func raceSmoke() int {
+	var result int
+	var wg sync.WaitGroup
+
+	// Register before launch; do not copy the WaitGroup after use.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -28,35 +33,98 @@ The decisive check is [TestRaceSmoke](../lessons/100-race-tool-smoke/main_test.g
 	// Done synchronizes with Wait's return, so the read follows the write.
 	wg.Wait()
 	return result
+}
 ```
 
-**Predict:** does sharing `result` automatically imply a race? Does a mutex have to appear for this particular write and read to be safe?
+The test compares the returned value (`got`) with `7` (`want`) and fails with both values if they differ. The omitted `main` simply calls `raceSmoke` and discards its result; it doesn't print or check it.
+
+[100-race-tool-smoke/main_test.go](../lessons/100-race-tool-smoke/main_test.go)
+
+```go
+// A passing -race run demonstrates local instrumented execution, not
+// universal race freedom or completeness of the detector.
+func TestRaceSmoke(t *testing.T) {
+	got := raceSmoke()
+	want := 7
+	if got != want {
+		t.Fatalf("raceSmoke() = %d, want %d", got, want)
+	}
+}
+```
+
+**Predict:** Which value will the test read, and which operation keeps that read from racing with the worker's write even though there is no mutex?
 
 ```sh
-GOTOOLCHAIN=local go test -race -v -count=1 -timeout=10s -run '^TestRaceSmoke$' ./lessons/100-race-tool-smoke
+go test -race -v -count=1 -timeout=10s -run '^TestRaceSmoke$' ./lessons/100-race-tool-smoke
 ```
 
-The baseline replay passes, exits 0, and reports no race; stderr is empty. The test-run marker excerpt is:
+The historical run exited 0 with no race report. These lines are test-harness stdout, not output printed by `raceSmoke`:
 
 ```text
 === RUN   TestRaceSmoke
+--- PASS: TestRaceSmoke (0.00s)
 ```
 
-Verify the named test ran, not merely that the command succeeded. Durations and package-summary timing vary. `main` prints nothing, so running it without the test would not display the result assertion.
+The write of `7` comes before `Done`, and the return from `Wait` comes before the read in `return result`. That chain orders the two accesses. Compare the named markers with your run; a successful build alone doesn't show the test executed, and the displayed duration isn't an expectation. If instrumented compilation or execution fails, stop the dependent exercises and keep the failure for diagnosis. An ordinary test pass is not a substitute.
 
-Trace the causal chain: the worker writes 7, then its deferred `Done` runs. The `WaitGroup` contract makes that completion synchronize before the return from the `Wait` it unblocks. Only then does the caller read `result`. There is no overlapping unsynchronized reader of this result. Safety comes from the ordering, not from the assignment being small or the scheduler being lucky.
+Now try changing the value and its matching expectation together in the practice copy. The baseline test deliberately uses a literal expectation; don't edit the baseline to compute it from the function under test.
 
-For the **disposable hypothetical edit**, change only `result = 7` to `result = 8` in `main.go` and the paired `want := 7` to `want := 8` in `main_test.go`. Repeat the exact command. It again passes with exit 0 and no race report. The payload changed; the ordering did not. Changing just the assignment would instead leave a stale expectation and cause an assertion failure—not demonstrate a race.
+In [100-race-tool-smoke/main.go](../lessons/100-race-tool-smoke/main.go)
 
-If instrumented compilation or execution fails, stop this dependent progression and preserve the failure. An ordinary, uninstrumented pass is not an equivalent substitute. A successful smoke test establishes local instrumented execution and this synchronized case; it does not establish detector completeness or universal race freedom.
+**Original region**
+
+```go
+		result = 7
+```
+
+**Replacement region**
+
+```go
+		result = 8
+```
+
+In [100-race-tool-smoke/main_test.go](../lessons/100-race-tool-smoke/main_test.go)
+
+**Original region**
+
+```go
+	want := 7
+```
+
+**Replacement region**
+
+```go
+	want := 8
+```
+
+**Predict:** With both edits in place, what value will the test compare against, and did any step in the write-to-read ordering change?
+
+Repeat the same command. The historical variation exited 0 with no race report; the harness showed:
+
+```text
+=== RUN   TestRaceSmoke
+--- PASS: TestRaceSmoke (0.00s)
+```
+
+The assertion now checks `8`, but the write still comes before `Done` and the read still follows `Wait`. Changing only the assignment would leave a stale expectation, which would be an assertion failure, not evidence of a race.
 
 ## 2. Completion cannot repair overlapping updates
 
-Read the [mutex-protected counter](../lessons/101-guarded-counter/main.go) and [TestGuardedCounter](../lessons/101-guarded-counter/main_test.go). Two workers each invoke one shared increment helper 1000 times. Their closures share `count`, `mu`, and `wg`; launching twice does not create two independent counters.
+The next counter starts at `0` and has two workers, each making `perWorker` increments. Both closures use the same counter and synchronization objects. A [`sync.Mutex`](https://pkg.go.dev/sync#Mutex) is a lock for **mutual exclusion**: at most one goroutine can hold it at a time. Its zero value is unlocked. `Lock` waits if the mutex is held; `Unlock` releases it. An unlock also synchronizes before a subsequent lock acquisition on the same mutex. Don't copy a mutex or a `WaitGroup` after first use: callers must coordinate through the same object.
 
-Source extract:
+The helper protects a **read-modify-write**: `count++` conceptually reads the old count, computes its successor, and stores it. One Go statement is not necessarily one indivisible update. If two unguarded workers both read `0`, for example, they could both store `1`, losing an increment. Locking reads and writes separately would still leave a gap in which another worker could read that same old value. Holding `mu` across the whole update prevents that gap, without promising which worker goes first.
+
+[101-guarded-counter/main.go](../lessons/101-guarded-counter/main.go)
 
 ```go
+const perWorker = 1000
+
+func guardedCounter() int {
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	var count int
+
+	// Closures share these variables; never copy an in-use mutex or WaitGroup.
 	increment := func() {
 		mu.Lock()
 		// Unlock on each helper return, including any later early return,
@@ -67,44 +135,99 @@ Source extract:
 	}
 ```
 
-A mutex provides mutual exclusion: only one worker at a time holds this mutex. Its zero value is unlocked, so this local declaration needs no separate constructor. The lock also supplies ordering: an unlock synchronizes before a later successful lock on the same mutex returns. These library promises explain [the counter’s locking protocol](../lessons/101-guarded-counter/main.go).
+The meaning of `defer` depends on the function boundary: each call to `increment` returns after one update and releases `mu` before the worker's next iteration. A deferred unlock placed in the worker loop itself would wait for the worker function to return, not for the iteration to end. The same worker could then block on its next `Lock` while still holding `mu`. See the [Go specification on defer statements](https://go.dev/ref/spec#Defer_statements).
 
-Why the **whole** increment? Conceptually, `count++` reads the old value, computes its successor, and stores the result. It is not a concurrency-safe transaction merely because it is one statement. As a reasoning trace, suppose two unguarded updates both read the same old value. Each can compute the same successor and store it, losing one logical increment. This is an illustration of the missing protection, not a prediction of the unsafe program's final number or a claim about emitted machine instructions.
+[101-guarded-counter/main.go](../lessons/101-guarded-counter/main.go)
 
-With the guard intact, the trace changes:
+```go
+	for worker := 0; worker < 2; worker++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < perWorker; i++ {
+				increment()
+			}
+		}()
+	}
 
-1. Worker A acquires `mu` and performs a complete increment.
-2. If worker B tries to acquire it meanwhile, B cannot enter the protected region yet.
-3. A returns from the helper; its deferred unlock runs.
-4. B can acquire the mutex and perform its entire update using the protected state.
-
-A and B may trade places arbitrarily. Neither source order nor the mutex promises which worker runs first. What matters for this counter is that no two protected updates overlap. Protecting individual reads and writes separately would not preserve the transaction: another update could enter between them. That is why the counter protects the complete operation in [one helper](../lessons/101-guarded-counter/main.go).
-
-The helper boundary also determines when `defer` executes. Here each `increment()` return releases the lock, including an early return if one were later introduced. A defer belongs to the surrounding function invocation, not to a loop iteration. Moving this defer into the long-lived worker loop would not release the lock after each iteration; a later attempt to lock again could block while the same worker still holds it. That is a reasoning contrast, not an additional experiment to run. Keep the helper unchanged for this exercise.
-
-**Predict before observing:** what count does the test assert, and what distinct jobs do `Wait` and `mu` perform?
-
-```sh
-GOTOOLCHAIN=local go test -race -v -count=1 -timeout=10s -run '^TestGuardedCounter$' ./lessons/101-guarded-counter
+	// Wait joins the workers; the mutex separately excludes overlapping updates.
+	wg.Wait()
+	// The final read follows the same locking protocol as every update.
+	mu.Lock()
+	defer mu.Unlock()
+	return count
+}
 ```
 
-The replay passes with exit 0, empty stderr, and no race report. Confirm the marker excerpt:
+`Wait` runs after both launches and holds up the final read until the workers have finished. The final read also takes `mu`, so it follows the same locking rule as each update, even though the join has already ordered this read after both workers. The omitted `main` prints the returned count when run as a program. This command instead runs a test: the short declaration before the `if` condition computes `got` once and keeps it local to the `if`; `Fatalf` runs only if that result differs from `2 * perWorker`.
+
+[101-guarded-counter/main_test.go](../lessons/101-guarded-counter/main_test.go)
+
+```go
+func TestGuardedCounter(t *testing.T) {
+	want := 2 * perWorker
+	if got := guardedCounter(); got != want {
+		t.Fatalf("count = %d, want %d", got, want)
+	}
+}
+```
+
+**Predict:** What count should the assertion accept with two workers and `perWorker` set to `1000`? Which job does the mutex do that the join cannot?
+
+```sh
+go test -race -v -count=1 -timeout=10s -run '^TestGuardedCounter$' ./lessons/101-guarded-counter
+```
+
+The historical run exited 0 with no race report. Test-harness stdout included:
 
 ```text
 === RUN   TestGuardedCounter
+--- PASS: TestGuardedCounter (0.00s)
 ```
 
-[The test](../lessons/101-guarded-counter/main_test.go) asserts `2 * perWorker`, hence 2000. Mutual exclusion preserves each increment; `Wait` establishes that both workers have finished before the result is returned. Waiting alone would not serialize their earlier updates.
+The pass means the assertion observed `2000`; the harness doesn't print that count. The mutex preserves each increment, and `Wait` ensures the caller doesn't return a partial total. `Wait` by itself would not order the workers' updates with respect to one another.
 
-After `Wait`, [the implementation](../lessons/101-guarded-counter/main.go) also locks around its final read, maintaining one explicit locking protocol for the counter. Do not copy an in-use mutex or `WaitGroup`: the coordination must refer to the same synchronization object, not a copied value. The example checks the update protocol. It makes no performance comparison.
+Try increasing the work per worker. Leave the test alone: its expectation already follows the loop bound.
 
-For the **disposable hypothetical edit**, change only `const perWorker = 1000` to `const perWorker = 1500`. The test expectation is already expressed as `2 * perWorker`, so do not edit it. Predict 3000, then repeat the exact command. It passes without a race report, exit 0. More updates do not change the protocol. This contrast tests the invariant, not a speed claim.
+In [101-guarded-counter/main.go](../lessons/101-guarded-counter/main.go)
+
+**Original region**
+
+```go
+const perWorker = 1000
+```
+
+**Replacement region**
+
+```go
+const perWorker = 1500
+```
+
+**Predict:** What total must the unchanged assertion now accept? Does the larger loop require a different locking or joining rule?
+
+Repeat the same command. The historical variation exited 0 with no race report and showed these harness lines:
+
+```text
+=== RUN   TestGuardedCounter
+--- PASS: TestGuardedCounter (0.00s)
+```
+
+The assertion observed `3000`: each of the two workers performed `1500` protected increments before the final read. This checks the same counting rule with a different bound, not the speed of the lock.
 
 ## 3. Remove precisely the guard, not the experiment's meaning
 
-The race diagnostic uses its own [counter implementation](../lessons/102-race-negative/main.go) and [TestCounterRace](../lessons/102-race-negative/main_test.go). The normal source remains safe. A shared pointer refers to a struct containing both `mu` and `value`; the pointer receiver avoids copying the in-use mutex. Source extract:
+This separate counter puts the mutex and its protected integer in one struct. `&counter{}` gives the workers a pointer to the same zero-initialized struct: `value` starts at `0` and `mu` is unlocked. The method's pointer receiver `(c *counter)` operates on that struct rather than copying it. When `increment` returns, its deferred call releases the mutex.
+
+[102-race-negative/main.go](../lessons/102-race-negative/main.go)
 
 ```go
+const perWorker = 1000
+
+type counter struct {
+	mu    sync.Mutex
+	value int
+}
+
 func (c *counter) increment() {
 	// Protect the whole read-modify-write; release on each helper return.
 	c.mu.Lock()
@@ -113,47 +236,121 @@ func (c *counter) increment() {
 }
 ```
 
-**Predict the baseline:** with guard and join intact, should the test pass under instrumentation?
+Both workers call the method on that same pointer `1000` times. `Wait` joins the workers before the final read. The omitted `main` discards the return value, as does the test. Unlike the previous test, this one deliberately has **no numeric assertion**: it exercises the shared accesses so the detector can check their ordering.
 
-```sh
-GOTOOLCHAIN=local go test -race -v -count=1 -timeout=10s -run '^TestCounterRace$' ./lessons/102-race-negative
+[102-race-negative/main.go](../lessons/102-race-negative/main.go)
+
+```go
+func runCounter() int {
+	// Share by pointer: neither an in-use mutex nor WaitGroup may be copied.
+	c := &counter{}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	for worker := 0; worker < 2; worker++ {
+		go func() {
+			defer wg.Done()
+			for i := 0; i < perWorker; i++ {
+				c.increment()
+			}
+		}()
+	}
+	wg.Wait()
+	// Joining makes this read safe, but does not serialize worker updates.
+	return c.value
+}
 ```
 
-Yes: the replay exits 0 with no race report and empty stderr. Confirm this test-run marker excerpt:
+[102-race-negative/main_test.go](../lessons/102-race-negative/main_test.go)
+
+```go
+func TestCounterRace(t *testing.T) {
+	// This test exercises concurrent updates under the race detector. The detector inspects memory accesses independently of the final count.
+	runCounter()
+}
+```
+
+**Predict:** With the lock and join intact, what orders the two workers' accesses to `c.value`, and what separately orders the final read?
+
+```sh
+go test -race -v -count=1 -timeout=10s -run '^TestCounterRace$' ./lessons/102-race-negative
+```
+
+The historical baseline exited 0 with no race report. Test-harness stdout included:
 
 ```text
 === RUN   TestCounterRace
+--- PASS: TestCounterRace (0.00s)
 ```
 
-Unlike the guarded-counter assertion, [this test](../lessons/102-race-negative/main_test.go) does **not** assert a numeric result. It calls `runCounter()` so instrumentation observes the accesses. The final read happens after `Wait`; joining makes that read safe, but does not itself order the workers' updates against each other.
+The lock orders updates between workers; the join orders their completion before the final read. This pass says the detector didn't report a race during the run, not that the test checked for a total of `2000`.
 
-Now make the **disposable hypothetical edit**, exactly: remove only the two lines `c.mu.Lock()` and `defer c.mu.Unlock()` from `increment`. Leave the field, import, increment, worker launches, loop bounds, join, final read, and test untouched. The mutex remains a struct field, so removing its calls does not introduce an unrelated unused local variable; `sync` remains used by `WaitGroup`.
+In the practice copy, remove just the mutex calls inside `increment`. Keep the shared field, the increment, both workers, the loop bounds, the join, and the test. The unused mutex field can stay, and the `sync` import is still needed for `WaitGroup`. Run this variation only with the same bounded, race-enabled test command above.
 
-**Predict the failure category, not a count.** Repeat the same bounded command in the disposable copy. The recorded instrumented run of the variation produced real data-race reports and test exit 1. Its reports located a read and previous write in `(*counter).increment`, and also a write and previous write there. The access stacks led through `runCounter.func1`; goroutine-creation stacks led through `runCounter` and `TestCounterRace`. These connect the diagnostic to the shared `c.value++` accesses rather than to the joined final read.
+In [102-race-negative/main.go](../lessons/102-race-negative/main.go)
 
-Retain and inspect your actual report stacks. Addresses, goroutine numbers, paths, line numbers after edits, durations, and the number/order of reports can vary; a full diagnostic is not portable exact output. The required evidence is a data-race diagnostic locating the conflicting shared accesses plus a nonzero test exit—not an arbitrary failure or a plausible count. A result that happened to equal 2000 would not repair missing synchronization. No fixed numeric oracle applies to the unsafe variation.
+**Original region**
 
-Use one initial run. If silent, inspect whether instrumentation actually executed and whether exactly the intended accesses lost their guard. Allow **at most two additional bounded diagnostic runs** using the same command. If still silent, report that the race **could not be demonstrated**. Do not accept silence as success or loop indefinitely for a desired report. Finally rerun the unchanged baseline.
+```go
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.value++
+```
+
+**Replacement region**
+
+```go
+	c.value++
+```
+
+**Predict:** Which pair of accesses could now conflict: the updates from two workers, or an update and the final read? What evidence would distinguish a race report from a wrong-count assertion?
+
+The first historical run of this variation exited 1. Its test stdout included the named run and the detector warning:
+
+```text
+=== RUN   TestCounterRace
+==================
+WARNING: DATA RACE
+```
+
+That first report paired a **read** and a **previous write** to the same location in different goroutines. Both access stacks named `(*counter).increment` and its caller `runCounter.func1`; the creation stacks pointed back through `runCounter` and `TestCounterRace`. A second report paired two writes in the same increment method. The harness said `race detected during execution of test` and included:
+
+```text
+--- FAIL: TestCounterRace (0.00s)
+```
+
+Compare the conflicting access stacks with yours rather than matching addresses, coordinates, goroutine numbers, or report order. The evidence is a race report locating the conflicting updates, together with a nonzero test exit. The final read is still joined, but that can't repair the missing ordering between the earlier updates. A counter that happened to reach `2000` would not make those updates safe.
+
+Make one initial attempt. If it's silent, check that the named test actually ran with `-race` and that only the intended guard was removed. Allow at most two more attempts with the same bounded command, for three total. If still silent, record that the race could not be demonstrated; don't keep retrying or treat silence as proof of safety. Restore and rerun the unchanged baseline.
 
 ## 4. Read evidence at the right level
 
-Together, [the instrumentation test](../lessons/100-race-tool-smoke/main_test.go), [the counter assertion](../lessons/101-guarded-counter/main_test.go), and [the diagnostic test](../lessons/102-race-negative/main_test.go) establish different claims:
+The [smoke test](../lessons/100-race-tool-smoke/main_test.go) establishes local instrumented execution, the [guarded counter test](../lessons/101-guarded-counter/main_test.go) checks a total, and the [diagnostic test](../lessons/102-race-negative/main_test.go) exercises shared accesses without checking a total. A nonzero exit alone doesn't tell you which kind of evidence you got:
 
-- A compile/build failure means no successful instrumented test execution was established. Vet rejection is also a pre-test failure, not a race report.
-- An assertion failure says an observed value violated an expectation. It does not identify missing synchronization by itself.
-- A panic or test timeout/blocking failure is not the required negative race evidence either.
-- A race report identifies conflicting accesses missing the required ordering. It can fail a test with no numeric assertion.
-- A passing instrumented run says no race was reported during that execution. It is not an exhaustive proof about all paths or schedules.
+| Evidence | What it tells you |
+| --- | --- |
+| Compile/build failure or rejection by the default `go test` vet precheck | The test did not execute successfully; this isn't a race diagnostic. |
+| Assertion failure | The observed result differed from the test's expectation. That alone doesn't identify an ordering problem. |
+| Panic or timeout | Execution failed or did not finish within the bound. Neither substitutes for conflicting-access evidence. |
+| Data-race report | The detector saw conflicting accesses without the required ordering. This can fail a test with no numeric assertion. |
+| Passing instrumented run | The checks passed and no race was reported in that execution. Untaken paths and other possible executions were not checked by that run. |
 
-Use the source protocol to explain safety and the detector to observe violations. Neither replaces the other.
+Use the source to explain what orders accesses. Use the detector to check the accesses that actually ran. Neither a plausible count nor a quiet detector run replaces the source argument.
 
 ## Comprehension checks
 
-1. **Why is the smoke test safe without a mutex?** [Its worker write](../lessons/100-race-tool-smoke/main.go) precedes `Done`, and the read follows `Wait`. The test exercises that synchronization chain, not overlapping updates.
-2. **Why doesn't the retained `Wait` cure the unsafe edit?** [The two workers](../lessons/102-race-negative/main.go) can conflict before either completes. The variation retains the join to isolate missing mutual exclusion, rather than mixing in an early final read.
-3. **Why does the guarded counter defer unlock inside a helper?** Each [helper invocation](../lessons/101-guarded-counter/main.go) returns after one update. The deferred release therefore happens once per update, not at the end of the worker's entire loop.
-4. **Does one silent unsafe run establish success?** No. [The diagnostic test](../lessons/102-race-negative/main_test.go) has no count oracle, and the variation requires real diagnostic stacks. After the bounded diagnostic allowance, silence means “cannot demonstrate,” not “race-free.”
+1. In the smoke test, trace the ordering from the assignment of `7` to the return of `result`. Where is the synchronization step?
+2. In the unguarded variation, which access is still safe because of `Wait`, and which accesses does `Wait` leave unordered?
+3. Why does the guarded counter defer `Unlock` inside `increment` instead of inside the worker loop?
+4. If all three allowed runs of the negative variation are silent, what can you conclude? Would seeing a total of `2000` change that conclusion?
+
+**Answer 1.** The worker writes `7` before its deferred `Done` runs. `Done` synchronizes before the return from `Wait` that it unblocks. The caller reads `result` only after that return.
+
+**Answer 2.** The final read of `c.value` follows both workers' completion. The updates made by different workers before completion are not ordered by the join.
+
+**Answer 3.** The helper returns once per increment, so its deferred unlock releases the lock once per increment. In the loop itself, the defer would wait for the worker function to return, leaving a later iteration trying to acquire a lock it already holds.
+
+**Answer 4.** The race was not demonstrated in those runs. The test has no count oracle, and even an independently observed correct total would not supply the missing synchronization.
 
 ## Carry forward
 
-A join answers whether tracked work has completed; a mutex orders competing accesses while it runs; instrumentation supplies evidence about executed accesses. Keep those contracts distinct. The next chapter adds cancellation and cleanup, where requesting that work stop will again turn out not to be the same thing as waiting for it to finish.
+A mutex orders competing accesses while workers run. A join orders what happens after they finish. The detector supplies evidence about executed accesses, not a substitute for either rule. In [Cancellation, cleanup, and ready sets](17-cancellation-cleanup-and-ready-sets.md), ask the same kind of question again: after requesting that a worker stop, what tells you its cleanup is finished?

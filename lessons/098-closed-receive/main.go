@@ -12,8 +12,7 @@ func main() {
 	value, ok := <-ch
 	fmt.Println(value, ok)
 
-	// Once closed and drained, receive returns the element type's zero and false.
-	// The value alone cannot distinguish this from a sent zero.
+	// Use ok to distinguish an element from the zero value returned after exhaustion.
 	value, ok = <-ch
 	fmt.Println(value, ok)
 }

@@ -31,7 +31,6 @@ func runCounter() int {
 	}
 	wg.Wait()
 	// Joining makes this read safe, but does not serialize worker updates.
-	// With the guard intact, the joined count is 2*perWorker.
 	return c.value
 }
 
