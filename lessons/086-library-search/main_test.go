@@ -27,5 +27,5 @@ func TestIndexAgreement(t *testing.T) {
 			t.Errorf("%s: input %v, target %d: custom %d, library %d; want %d", tc.name, tc.s, tc.target, custom, library, tc.want)
 		}
 	}
-	// These cases observe agreement, not a proof for every input.
+	// A pass establishes agreement with want for the inputs in this table.
 }

@@ -351,7 +351,7 @@ func TestIndexAgreement(t *testing.T) {
 			t.Errorf("%s: input %v, target %d: custom %d, library %d; want %d", tc.name, tc.s, tc.target, custom, library, tc.want)
 		}
 	}
-	// These cases observe agreement, not a proof for every input.
+	// A pass establishes agreement with want for the inputs in this table.
 }
 ```
 
@@ -419,7 +419,7 @@ import "slices"
 type Numbers []int
 
 // Index is a signature probe; prefer slices.Index for ordinary searches.
-// S admits slice types whose underlying type is []E, including Numbers.
+// With ~[]E, S admits defined slice types such as Numbers.
 // E separately permits element equality; interface elements with incomparable
 // dynamic values can still panic during comparison.
 func Index[S ~[]E, E comparable](s S, target E) int {
