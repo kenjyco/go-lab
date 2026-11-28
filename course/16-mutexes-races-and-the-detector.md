@@ -229,7 +229,7 @@ type counter struct {
 }
 
 func (c *counter) increment() {
-	// Protect the whole read-modify-write; release on each helper return.
+	// Concurrent calls require the mutex to cover the entire read-modify-write.
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.value++
@@ -264,7 +264,7 @@ func runCounter() int {
 
 ```go
 func TestCounterRace(t *testing.T) {
-	// This test exercises concurrent updates under the race detector. The detector inspects memory accesses independently of the final count.
+	// The test discards the count. With -race, the detector checks the concurrent accesses.
 	runCounter()
 }
 ```

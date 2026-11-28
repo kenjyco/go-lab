@@ -10,7 +10,7 @@ type counter struct {
 }
 
 func (c *counter) increment() {
-	// Protect the whole read-modify-write; release on each helper return.
+	// Concurrent calls require the mutex to cover the entire read-modify-write.
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.value++
