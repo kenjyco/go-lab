@@ -13,7 +13,7 @@ func waitGroupResult() int {
 		result = 7
 	}()
 
-	// Done synchronizes before the Wait return it unblocks.
+	// Wait orders the caller's read after the tracked task's write.
 	wg.Wait()
 	return result
 }
