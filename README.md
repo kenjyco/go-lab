@@ -1,16 +1,11 @@
-# One Language Deep — Go
+# Go Lab
 
-Follow the [17-chapter Go course](course/README.md), starting with
-[Reading Go expressions](course/01-reading-go-expressions.md). Open the
-[first Go program](lessons/001-read-expression/main.go), predict what it
-will print, then run it. Try changing one operand and explain the new result.
+[Install Go and run your first program](OPERATORS-GUIDE.md#what-you-need).
+Already set up? [Run Lesson 001](OPERATORS-GUIDE.md#open-the-repository-and-run-the-first-program).
 
-To run the examples, use the complete local source folder provided to you
-and an installed **Go 1.27 or newer**. Open a terminal at the repository root,
-the directory containing [go.mod](go.mod), `lessons/`, and `course/`.
-Git is optional for reading and running the supplied files.
-The [first-program instructions](OPERATORS-GUIDE.md#open-the-repository-and-run-the-first-program)
-cover checking your toolchain and running the example in your shell.
+Start with [Reading Go expressions](course/01-reading-go-expressions.md).
+Predict what the [first program](lessons/001-read-expression/main.go)
+prints, then change one operand and try again.
 
-For further study, choose a reading from the optional
-[advanced-core teaching companion](extensions/advanced-core/course/README.md).
+Continue through the [17-chapter course](course/README.md). For further
+study, explore the [advanced-core teaching companion](extensions/advanced-core/course/README.md).

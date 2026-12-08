@@ -1,14 +1,12 @@
-# One Language Deep — A course in Go
+# Go Lab — Course Index
 
-Start with the first program and follow the chapters in order. Each chapter
-builds on earlier predictions. You need to be able to open a file and run
-a terminal command. You can learn the Go syntax as you go.
+New to Go Lab? [Install Go and get the course files](../OPERATORS-GUIDE.md#what-you-need).
+If you already have both, start below. Follow the chapters in order.
 
 ## Try the first example
 
 Open the [addition program](../lessons/001-read-expression/main.go).
-What line will `fmt.Println(2 + 3)` print? With Go 1.27 or newer installed,
-run this from the directory containing `go.mod` in your local source folder:
+What will `fmt.Println(2 + 3)` print? Run it from the folder containing `go.mod`.
 
 ```sh
 go run ./lessons/001-read-expression/main.go
@@ -21,8 +19,7 @@ You should see
 ```
 
 [Chapter 01](01-reading-go-expressions.md) traces the expression and gives
-you one operand to try changing. For host setup and other shells, use
-the [first-program instructions](../OPERATORS-GUIDE.md#open-the-repository-and-run-the-first-program).
+you one operand to try changing.
 
 ## Chapters
 
@@ -73,51 +70,17 @@ For eleven optional experiments in seven readings, visit the
 
 ## Run and interpret
 
-Start at the directory containing [go.mod](../go.mod) unless a chapter names
-another directory. Read the linked source, predict the result, then run the
-command and compare. If you try an edit, change one thing so you can explain
-what made the difference.
+Start in the folder containing [go.mod](../go.mod) unless a chapter names
+another directory. Predict the result, then run the chapter’s command and
+compare. For a test, look for its name in the `RUN` and `PASS` lines.
+[Chapter 12](12-testing-vet-and-executable-evidence.md) shows how to read the result.
 
-A filename after `go run` selects that file. Later programs span multiple
-files. Chapter 11 shows when to name two files or use a package path.
-Some examples have a silent `main` and show their behavior through a test.
-Use the exact named selector and look for the intended `RUN` and `PASS`
-markers. An unmatched selector can exit successfully. `-count=1` runs the
-test again. A package test runs in its package directory, where Chapter 17’s
-file-cleanup test looks for its fixture.
+<a name="create-a-disposable-practice-checkout"></a>
 
-Chapter 13 checks the search result before timing it. Its benchmark command
-selects the named benchmarks, skips ordinary tests with `-run '^$'`, and
-collects five samples with `-count=5`. Timings vary by run.
+## Try a change
 
-Use a separate copy for deliberate failures. A compiler or vet diagnostic,
-a failed test assertion, a runtime panic, a blocked operation and a race
-report each have a different cause. For blocking experiments use the exact
-finite timeout shown. It bounds test execution, so a build timeout alone
-cannot establish blocking. Before a race experiment, check target support,
-CGO and the required C toolchain. The
-[operators guide](../OPERATORS-GUIDE.md#recognize-intended-failures)
-shows how to check the diagnostic and exit status.
-
-Use `go env GOROOT` to locate `doc/go_spec.html` and `doc/go_mem.html` in
-your installation. Use `go doc` for library contracts and `go help` for tool behavior.
-The chapters distinguish language rules, library contracts, tool checks,
-test assertions, and measurements. A single passing run cannot replace
-those distinctions.
-
-## Create a disposable practice checkout
-
-If you’re editing your own practice file, try the small change, save it,
-and run the command again. To restore a simple edit, use Undo in your
-editor and save the file again.
-
-If the folder contains work you want to protect, duplicate the whole
-folder in your file manager before experimenting. Open the file in the
-duplicate and run commands from beside its `go.mod`. You can return to the
-original folder whenever you like. This works without Git and includes your
-current files. For a copy of committed Git history, see the operators guide.
-
-[Create a standalone practice checkout](../OPERATORS-GUIDE.md#create-a-standalone-practice-checkout)
+Edit a lesson in your own Go Lab folder, save, and run it again. To retry
+the original, use Undo and save. You can do this without making a commit.
 
 ## When not to build an abstraction
 
